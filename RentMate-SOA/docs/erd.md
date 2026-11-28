@@ -1,276 +1,276 @@
-
-# RentMate — Sơ đồ thực thể và mối quan hệ (ERD)
+# RentMate — Entity Relationship Diagram (ERD)
 
 **Tuần 12 — Phân tích yêu cầu và thiết kế API (Design Review)**
 
+---
 
 ## 1. Tổng quan
 
-Sơ đồ thực thể và mối quan hệ (Entity Relationship Diagram - ERD) mô tả cấu trúc dữ liệu và mối quan hệ giữa các thực thể trong hệ thống RentMate.
+ERD (Entity Relationship Diagram) mô tả cấu trúc dữ liệu và mối quan hệ giữa các thực thể trong hệ thống RentMate.
 
-Dựa trên mô hình tài nguyên đã xác định, hệ thống sử dụng bốn thực thể chính:
+ERD được xây dựng dựa trên Resource Model đã thống nhất, bao gồm 5 thực thể chính:
 
-- **User:** Lưu trữ thông tin tài khoản người dùng.
-- **Item:** Lưu trữ thông tin các món đồ được đăng tải để cho thuê.
-- **RentalRequest:** Lưu trữ các yêu cầu thuê do người dùng gửi.
-- **Rental:** Lưu trữ thông tin các giao dịch thuê đã được xác nhận.
+- User
+- Item
+- RentalRequest
+- Rental
+- Review
 
-Mô hình dữ liệu được thiết kế nhằm hỗ trợ các chức năng chính của MVP, bao gồm quản lý tài khoản, đăng tải đồ cho thuê, gửi yêu cầu thuê, xử lý yêu cầu và theo dõi quá trình giao nhận, hoàn trả.
+Mục tiêu của ERD là xác định cấu trúc dữ liệu, khóa chính (Primary Key), khóa ngoại (Foreign Key) và các ràng buộc giữa những thực thể trong hệ thống.
 
+## 2. Danh sách thực thể
 
-## 2. Sơ đồ ERD
+| Entity | Primary Key | Description |
+|---|---|---|
+| users | user_id | Lưu thông tin tài khoản người dùng |
+| items | item_id | Lưu thông tin đồ dùng cho thuê |
+| rental_requests | request_id | Lưu các yêu cầu thuê |
+| rentals | rental_id | Lưu các giao dịch thuê đã được xác nhận |
+| reviews | review_id | Lưu đánh giá sau giao dịch |
+
+## 3. Các mối quan hệ
+
+| Entity A | Relationship | Entity B | Description |
+|---|---|---|---|
+| users | 1:N | items | Một User có thể sở hữu nhiều Item |
+| users | 1:N | rental_requests | Một User có thể gửi nhiều yêu cầu thuê |
+| items | 1:N | rental_requests | Một Item có thể nhận nhiều yêu cầu thuê |
+| rental_requests | 1:0..1 | rentals | Một yêu cầu tạo tối đa một Rental |
+| items | 1:N | rentals | Một Item có thể có nhiều giao dịch thuê |
+| users | 1:N | rentals (renter) | Một User có thể tham gia nhiều giao dịch với vai trò Renter |
+| users | 1:N | rentals (owner) | Một User có thể tham gia nhiều giao dịch với vai trò Owner |
+| rentals | 1:N | reviews | Một Rental có thể có nhiều Review |
+| users | 1:N | reviews | Một User có thể viết nhiều Review |
+
+## 4. ERD Diagram
+
+Sơ đồ dưới đây thể hiện các thực thể, thuộc tính chính và mối quan hệ giữa chúng.
 
 ```mermaid
+%%{init: {'theme': 'base', 'flowchart': {'nodeSpacing': 20, 'rankSpacing': 40}}}%%
 erDiagram
-    USER ||--o{ ITEM : owns
-    USER ||--o{ RENTAL_REQUEST : submits
-    ITEM ||--o{ RENTAL_REQUEST : receives
-    RENTAL_REQUEST ||--o| RENTAL : creates
-    USER ||--o{ RENTAL : renter
-    USER ||--o{ RENTAL : owner
-    ITEM ||--o{ RENTAL : rented_item
+    direction LR
 
-    USER {
-        uuid userId PK
-        string fullName
+    USERS ||--o{ ITEMS : owns
+    USERS ||--o{ RENTAL_REQUESTS : creates
+    ITEMS ||--o{ RENTAL_REQUESTS : receives
+    RENTAL_REQUESTS ||--o| RENTALS : generates
+
+    ITEMS ||--o{ RENTALS : rented_in
+    USERS ||--o{ RENTALS : rents
+    USERS ||--o{ RENTALS : owns
+
+    RENTALS ||--o{ REVIEWS : receives
+    USERS ||--o{ REVIEWS : writes
+    ITEMS o|--o{ REVIEWS : target_item
+    USERS o|--o{ REVIEWS : target_user
+
+    USERS {
+        string user_id PK
+        string full_name
         string email UK
-        string passwordHash
+        string password_hash
+        string phone
         string role
-        datetime createdAt
+        datetime created_at
+        datetime updated_at
     }
 
-    ITEM {
-        uuid itemId PK
-        uuid ownerId FK
-        string title
-        string description
+    ITEMS {
+        string item_id PK
+        string owner_id FK
+        string name
+        text description
         string category
-        decimal dailyPrice
+        decimal price_per_day
         decimal deposit
         string status
-        datetime createdAt
+        datetime created_at
+        datetime updated_at
     }
 
-    RENTAL_REQUEST {
-        uuid requestId PK
-        uuid itemId FK
-        uuid renterId FK
-        date startDate
-        date endDate
+    RENTAL_REQUESTS {
+        string request_id PK
+        string item_id FK
+        string renter_id FK
+        date start_date
+        date end_date
+        text message
         string status
-        string message
-        datetime createdAt
+        text owner_note
+        datetime created_at
+        datetime updated_at
     }
 
-    RENTAL {
-        uuid rentalId PK
-        uuid requestId FK, UK
-        uuid itemId FK
-        uuid renterId FK
-        uuid ownerId FK
-        date startDate
-        date endDate
+    RENTALS {
+        string rental_id PK
+        string request_id FK
+        string item_id FK
+        string renter_id FK
+        string owner_id FK
+        date start_date
+        date end_date
+        decimal total_price
         string status
-        datetime approvedAt
-        datetime returnedAt
+        datetime created_at
+        datetime updated_at
+    }
+
+    REVIEWS {
+        string review_id PK
+        string rental_id FK
+        string reviewer_id FK
+        string target_item_id FK
+        string target_user_id FK
+        string review_type
+        int rating
+        text comment
+        datetime created_at
     }
 ```
 
+## 5. Chi tiết các thực thể
 
-## 3. Mô tả các thực thể
+### 5.1. Users
 
-### 3.1. USER — Người dùng
+Lưu trữ thông tin tài khoản người dùng.
 
-Lưu trữ thông tin tài khoản của những người tham gia nền tảng RentMate.
-
-| Thuộc tính | Kiểu dữ liệu | Ràng buộc | Mô tả |
+| Attribute | Data Type | Constraint | Description |
 |---|---|---|---|
-| userId | UUID | PK | Định danh người dùng |
-| fullName | VARCHAR | NOT NULL | Họ và tên |
+| user_id | UUID | PK | Định danh người dùng |
+| full_name | VARCHAR | NOT NULL | Họ và tên |
 | email | VARCHAR | UNIQUE, NOT NULL | Email đăng nhập |
-| passwordHash | VARCHAR | NOT NULL | Mật khẩu đã mã hóa |
-| role | VARCHAR | NOT NULL | Vai trò người dùng |
-| createdAt | DATETIME | NOT NULL | Thời điểm tạo tài khoản |
+| password_hash | VARCHAR | NOT NULL | Mật khẩu đã được băm |
+| phone | VARCHAR | NULL | Số điện thoại |
+| role | VARCHAR | NOT NULL | USER hoặc ADMIN |
+| created_at | DATETIME | NOT NULL | Thời điểm tạo |
+| updated_at | DATETIME | NOT NULL | Thời điểm cập nhật |
 
-**Các vai trò:**
+### 5.2. Items
 
-- RENTER: Người thuê đồ.
-- OWNER: Người sở hữu và cho thuê đồ.
-- ADMIN: Người quản trị hệ thống.
+Lưu trữ thông tin đồ dùng được đăng tải để cho thuê.
 
-Một người dùng có thể tham gia nhiều hoạt động thuê và cho thuê khác nhau. Vai trò người thuê hoặc người cho thuê trong từng giao dịch được xác định thông qua các khóa ngoại tương ứng.
-
-### 3.2. ITEM — Đồ cho thuê
-
-Lưu trữ thông tin các món đồ được người dùng đăng tải lên hệ thống.
-
-| Thuộc tính | Kiểu dữ liệu | Ràng buộc | Mô tả |
+| Attribute | Data Type | Constraint | Description |
 |---|---|---|---|
-| itemId | UUID | PK | Định danh món đồ |
-| ownerId | UUID | FK, NOT NULL | Người sở hữu món đồ |
-| title | VARCHAR | NOT NULL | Tên món đồ |
-| description | TEXT | NULL | Mô tả món đồ |
+| item_id | UUID | PK | Định danh đồ dùng |
+| owner_id | UUID | FK, NOT NULL | Người sở hữu đồ dùng |
+| name | VARCHAR | NOT NULL | Tên đồ dùng |
+| description | TEXT | NULL | Mô tả |
 | category | VARCHAR | NOT NULL | Danh mục |
-| dailyPrice | DECIMAL | NOT NULL | Giá thuê mỗi ngày |
+| price_per_day | DECIMAL | NOT NULL | Giá thuê mỗi ngày |
 | deposit | DECIMAL | NOT NULL | Tiền đặt cọc |
-| status | VARCHAR | NOT NULL | Trạng thái đăng tải |
-| createdAt | DATETIME | NOT NULL | Thời điểm đăng tải |
+| status | VARCHAR | NOT NULL | ACTIVE hoặc INACTIVE |
+| created_at | DATETIME | NOT NULL | Thời điểm đăng tải |
+| updated_at | DATETIME | NOT NULL | Thời điểm cập nhật |
 
-**Khóa ngoại:**
+Foreign Key:
 
-- `ownerId` tham chiếu đến `USER.userId`.
+- owner_id references users(user_id).
 
-**Trạng thái:**
+### 5.3. Rental Requests
 
-- ACTIVE: Đang được đăng tải.
-- INACTIVE: Đã ngừng đăng tải.
+Lưu trữ các yêu cầu thuê đồ dùng do người thuê gửi đến chủ sở hữu.
 
-Một người dùng có thể sở hữu nhiều món đồ, nhưng mỗi món đồ chỉ thuộc về một người sở hữu.
-
-### 3.3. RENTAL_REQUEST — Yêu cầu thuê
-
-Lưu trữ thông tin các yêu cầu thuê được người dùng gửi đến chủ sở hữu món đồ.
-
-| Thuộc tính | Kiểu dữ liệu | Ràng buộc | Mô tả |
+| Attribute | Data Type | Constraint | Description |
 |---|---|---|---|
-| requestId | UUID | PK | Định danh yêu cầu |
-| itemId | UUID | FK, NOT NULL | Món đồ được yêu cầu thuê |
-| renterId | UUID | FK, NOT NULL | Người gửi yêu cầu |
-| startDate | DATE | NOT NULL | Ngày bắt đầu thuê |
-| endDate | DATE | NOT NULL | Ngày kết thúc thuê |
-| status | VARCHAR | NOT NULL | Trạng thái yêu cầu |
-| message | TEXT | NULL | Lời nhắn cho chủ sở hữu |
-| createdAt | DATETIME | NOT NULL | Thời điểm tạo yêu cầu |
+| request_id | UUID | PK | Định danh yêu cầu |
+| item_id | UUID | FK, NOT NULL | Đồ dùng được yêu cầu thuê |
+| renter_id | UUID | FK, NOT NULL | Người gửi yêu cầu |
+| start_date | DATE | NOT NULL | Ngày bắt đầu thuê |
+| end_date | DATE | NOT NULL | Ngày kết thúc thuê |
+| message | TEXT | NULL | Lời nhắn |
+| status | VARCHAR | NOT NULL | PENDING, APPROVED hoặc REJECTED |
+| owner_note | TEXT | NULL | Ghi chú của Owner |
+| created_at | DATETIME | NOT NULL | Thời điểm tạo |
+| updated_at | DATETIME | NOT NULL | Thời điểm cập nhật |
 
-**Khóa ngoại:**
+Foreign Keys:
 
-- `itemId` tham chiếu đến `ITEM.itemId`.
-- `renterId` tham chiếu đến `USER.userId`.
+- item_id references items(item_id).
+- renter_id references users(user_id).
 
-**Trạng thái:**
+### 5.4. Rentals
 
-- PENDING: Đang chờ xử lý.
-- APPROVED: Đã được chấp nhận.
-- REJECTED: Đã bị từ chối.
-- CANCELLED: Đã bị hủy.
+Lưu trữ thông tin giao dịch thuê sau khi yêu cầu được Owner chấp nhận.
 
-Một món đồ có thể nhận nhiều yêu cầu thuê. Một người dùng cũng có thể gửi nhiều yêu cầu thuê cho những món đồ khác nhau.
-
-### 3.4. RENTAL — Giao dịch thuê
-
-Lưu trữ thông tin các giao dịch thuê được hình thành sau khi chủ sở hữu chấp nhận yêu cầu thuê.
-
-| Thuộc tính | Kiểu dữ liệu | Ràng buộc | Mô tả |
+| Attribute | Data Type | Constraint | Description |
 |---|---|---|---|
-| rentalId | UUID | PK | Định danh giao dịch |
-| requestId | UUID | FK, UNIQUE, NOT NULL | Yêu cầu thuê ban đầu |
-| itemId | UUID | FK, NOT NULL | Món đồ được thuê |
-| renterId | UUID | FK, NOT NULL | Người thuê |
-| ownerId | UUID | FK, NOT NULL | Người cho thuê |
-| startDate | DATE | NOT NULL | Ngày bắt đầu thuê |
-| endDate | DATE | NOT NULL | Ngày kết thúc thuê |
-| status | VARCHAR | NOT NULL | Trạng thái giao dịch |
-| approvedAt | DATETIME | NOT NULL | Thời điểm xác nhận |
-| returnedAt | DATETIME | NULL | Thời điểm hoàn trả |
+| rental_id | UUID | PK | Định danh giao dịch |
+| request_id | UUID | FK, UNIQUE, NOT NULL | Yêu cầu thuê ban đầu |
+| item_id | UUID | FK, NOT NULL | Đồ dùng được thuê |
+| renter_id | UUID | FK, NOT NULL | Người thuê |
+| owner_id | UUID | FK, NOT NULL | Người cho thuê |
+| start_date | DATE | NOT NULL | Ngày bắt đầu |
+| end_date | DATE | NOT NULL | Ngày kết thúc |
+| total_price | DECIMAL | NOT NULL | Tổng giá thuê dự kiến |
+| status | VARCHAR | NOT NULL | CONFIRMED, ACTIVE, COMPLETED hoặc CANCELLED |
+| created_at | DATETIME | NOT NULL | Thời điểm tạo |
+| updated_at | DATETIME | NOT NULL | Thời điểm cập nhật |
 
-**Khóa ngoại:**
+Foreign Keys:
 
-- `requestId` tham chiếu đến `RENTAL_REQUEST.requestId`.
-- `itemId` tham chiếu đến `ITEM.itemId`.
-- `renterId` tham chiếu đến `USER.userId`.
-- `ownerId` tham chiếu đến `USER.userId`.
+- request_id references rental_requests(request_id).
+- item_id references items(item_id).
+- renter_id references users(user_id).
+- owner_id references users(user_id).
 
-**Trạng thái:**
+### 5.5. Reviews
 
-- CONFIRMED: Giao dịch đã được xác nhận.
-- ACTIVE: Đồ dùng đã được bàn giao và đang trong thời gian thuê.
-- COMPLETED: Giao dịch đã hoàn tất.
-- CANCELLED: Giao dịch đã bị hủy.
+Lưu trữ đánh giá của người dùng sau khi giao dịch thuê hoàn tất.
 
-Thuộc tính `requestId` có ràng buộc UNIQUE nhằm đảm bảo một yêu cầu thuê không tạo ra nhiều giao dịch thuê.
+| Attribute | Data Type | Constraint | Description |
+|---|---|---|---|
+| review_id | UUID | PK | Định danh đánh giá |
+| rental_id | UUID | FK, NOT NULL | Giao dịch được đánh giá |
+| reviewer_id | UUID | FK, NOT NULL | Người viết đánh giá |
+| target_item_id | UUID | FK, NULL | Đồ dùng được đánh giá |
+| target_user_id | UUID | FK, NULL | Người dùng được đánh giá |
+| review_type | VARCHAR | NOT NULL | ITEM hoặc OWNER |
+| rating | INTEGER | NOT NULL | Điểm từ 1 đến 5 |
+| comment | TEXT | NULL | Nội dung đánh giá |
+| created_at | DATETIME | NOT NULL | Thời điểm tạo |
 
+Foreign Keys:
 
-## 4. Mô tả các mối quan hệ
+- rental_id references rentals(rental_id).
+- reviewer_id references users(user_id).
+- target_item_id references items(item_id).
+- target_user_id references users(user_id).
 
-| Mối quan hệ | Bội số | Ý nghĩa |
+Lưu ý:
+
+- Review loại ITEM phải có target_item_id và không có target_user_id.
+- Review loại OWNER phải có target_user_id và không có target_item_id.
+- Mỗi người chỉ được gửi một đánh giá cho cùng một Rental và cùng một review_type.
+
+## 6. Các ràng buộc dữ liệu
+
+| Entity | Constraint | Purpose |
 |---|---|---|
-| USER - ITEM | 1:N | Một người dùng có thể sở hữu nhiều món đồ |
-| USER - RENTAL_REQUEST | 1:N | Một người dùng có thể gửi nhiều yêu cầu thuê |
-| ITEM - RENTAL_REQUEST | 1:N | Một món đồ có thể nhận nhiều yêu cầu thuê |
-| RENTAL_REQUEST - RENTAL | 1:0..1 | Một yêu cầu thuê có thể tạo tối đa một giao dịch |
-| USER - RENTAL (Renter) | 1:N | Một người dùng có thể tham gia nhiều giao dịch với vai trò người thuê |
-| USER - RENTAL (Owner) | 1:N | Một người dùng có thể tham gia nhiều giao dịch với vai trò người cho thuê |
-| ITEM - RENTAL | 1:N | Một món đồ có thể phát sinh nhiều giao dịch thuê theo các khoảng thời gian khác nhau |
+| users | email UNIQUE, NOT NULL | Đảm bảo email không trùng |
+| items | owner_id FK | Item phải thuộc một User |
+| items | price_per_day >= 0 | Giá thuê không âm |
+| items | deposit >= 0 | Tiền đặt cọc không âm |
+| rental_requests | item_id, renter_id FK | Đảm bảo dữ liệu tham chiếu hợp lệ |
+| rental_requests | end_date >= start_date | Đảm bảo thời gian thuê hợp lệ |
+| rentals | request_id UNIQUE, FK | Một yêu cầu chỉ tạo tối đa một giao dịch |
+| rentals | item_id, renter_id, owner_id FK | Đảm bảo liên kết giao dịch hợp lệ |
+| reviews | rating BETWEEN 1 AND 5 | Điểm đánh giá hợp lệ |
+| reviews | UNIQUE(rental_id, reviewer_id, review_type) | Ngăn đánh giá trùng loại |
 
+Các quy tắc nghiệp vụ phức tạp như kiểm tra quyền Owner, ngăn trùng lịch thuê và chỉ cho phép đánh giá giao dịch đã hoàn tất sẽ được xử lý trong Service Layer.
 
-## 5. Các ràng buộc dữ liệu và nghiệp vụ
+## 7. Lưu ý thiết kế
 
-Để đảm bảo tính toàn vẹn dữ liệu, hệ thống cần áp dụng các ràng buộc sau:
+- UUID được sử dụng làm Primary Key cho các thực thể.
+- Rental lưu lại item_id, renter_id, owner_id và khoảng thời gian thuê để giữ thông tin giao dịch tại thời điểm xác nhận.
+- request_id trong bảng rentals là UNIQUE để đảm bảo mỗi RentalRequest chỉ tạo tối đa một Rental.
+- Bảng reviews sử dụng target_item_id và target_user_id để tạo Foreign Key rõ ràng cho hai loại đánh giá.
+- Mỗi Review chỉ được tham chiếu đến một đối tượng: Item hoặc User, tùy theo review_type.
+- Các trạng thái nghiệp vụ được kiểm soát tại Service Layer.
 
-### 5.1. Ràng buộc khóa
+## 8. Kết luận
 
-- `userId`, `itemId`, `requestId` và `rentalId` là khóa chính của các bảng tương ứng.
-- Email người dùng phải là duy nhất.
-- Các khóa ngoại phải tham chiếu đến bản ghi tồn tại.
-- `RENTAL.requestId` phải là duy nhất để tránh tạo nhiều giao dịch từ cùng một yêu cầu thuê.
+ERD của RentMate gồm 5 thực thể chính và các mối quan hệ phản ánh quy trình cho thuê đồ dùng.
 
-### 5.2. Ràng buộc dữ liệu
-
-- `fullName`, `email` và `passwordHash` không được để trống.
-- `dailyPrice` phải lớn hơn 0.
-- `deposit` phải lớn hơn hoặc bằng 0.
-- `startDate` phải nhỏ hơn hoặc bằng `endDate`.
-- `status` chỉ được nhận những giá trị đã định nghĩa.
-- `returnedAt` chỉ được ghi nhận khi giao dịch đã thực hiện hoàn trả.
-
-### 5.3. Ràng buộc nghiệp vụ
-
-- Người sở hữu không được gửi yêu cầu thuê đối với chính món đồ của mình.
-- Món đồ INACTIVE không được nhận yêu cầu thuê mới.
-- Chỉ yêu cầu PENDING mới được chấp nhận hoặc từ chối.
-- Một giao dịch chỉ được tạo sau khi yêu cầu thuê được chấp nhận.
-- Không được tồn tại hai giao dịch APPROVED hoặc ACTIVE có khoảng thời gian thuê chồng lấn đối với cùng một món đồ.
-- Việc ngừng đăng tải món đồ không được làm mất dữ liệu lịch sử giao dịch.
-
-
-## 6. Giải thích các quyết định thiết kế
-
-### 6.1. Tách RENTAL_REQUEST và RENTAL
-
-Hai thực thể được tách riêng nhằm phân biệt quá trình yêu cầu thuê và giao dịch thuê thực tế.
-
-- `RENTAL_REQUEST` quản lý yêu cầu do người thuê gửi và quyết định của chủ sở hữu.
-- `RENTAL` quản lý giao dịch sau khi yêu cầu được chấp nhận, bao gồm bàn giao, sử dụng và hoàn trả.
-
-Cách thiết kế này giúp hệ thống quản lý trạng thái và lịch sử của từng giai đoạn rõ ràng hơn.
-
-### 6.2. Sử dụng khóa ngoại để đảm bảo tính liên kết
-
-Các khóa ngoại đảm bảo những bản ghi liên quan luôn tham chiếu đến dữ liệu hợp lệ.
-
-Ví dụ:
-
-- Một Item phải thuộc về một User tồn tại.
-- Một RentalRequest phải tham chiếu đến một Item và một người thuê tồn tại.
-- Một Rental phải tham chiếu đến yêu cầu thuê, món đồ, người thuê và người cho thuê hợp lệ.
-
-### 6.3. Không xóa vật lý dữ liệu món đồ
-
-Khi chủ sở hữu muốn ngừng cho thuê, hệ thống chuyển trạng thái Item từ ACTIVE sang INACTIVE thay vì xóa bản ghi.
-
-Điều này giúp bảo toàn các yêu cầu thuê và giao dịch đã phát sinh trước đó.
-
-### 6.4. Kiểm tra trùng lặp thời gian thuê
-
-Khi chủ sở hữu chấp nhận một yêu cầu thuê, hệ thống phải kiểm tra các giao dịch hiện có của cùng món đồ.
-
-Nếu tồn tại giao dịch có khoảng thời gian thuê chồng lấn, hệ thống từ chối việc xác nhận để tránh một món đồ được cho thuê cho nhiều người trong cùng thời gian.
-
-
-## 7. Kết luận
-
-ERD của RentMate gồm bốn thực thể cốt lõi: USER, ITEM, RENTAL_REQUEST và RENTAL.
-
-Các mối quan hệ được thiết kế để hỗ trợ đầy đủ quy trình nghiệp vụ từ đăng tải đồ cho thuê, gửi yêu cầu, xác nhận giao dịch đến bàn giao và hoàn trả.
-
-Mô hình dữ liệu này là cơ sở để xây dựng cấu trúc database và triển khai các API tương ứng trong những giai đoạn tiếp theo.
+Mô hình này là cơ sở để triển khai Database Schema bằng SQLAlchemy trong giai đoạn phát triển backend.

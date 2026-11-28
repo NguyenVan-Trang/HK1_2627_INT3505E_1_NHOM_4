@@ -1,42 +1,131 @@
-
 openapi: 3.0.3
 
 info:
   title: RentMate API
+  description: REST API for the RentMate peer-to-peer rental platform.
   version: 1.0.0
-  description: |
-    Core API for RentMate - a peer-to-peer rental marketplace.
-    This API focuses on the main item discovery and rental workflow.
 
 servers:
   - url: http://localhost:5000/api/v1
     description: Local development server
 
 tags:
+  - name: Authentication
+    description: User registration and login
   - name: Items
-    description: Browse rental items
+    description: Item management and discovery
   - name: Rental Requests
-    description: Create and manage rental requests
+    description: Rental request management
   - name: Rentals
-    description: View rental transactions
+    description: Rental transaction management
+  - name: Reviews
+    description: Reviews after completed rentals
 
 paths:
+
+  /auth/register:
+    post:
+      tags:
+        - Authentication
+      summary: Register a new account
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Account created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: Email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: Login to RentMate
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /items:
     get:
       tags:
         - Items
-      summary: Get all available items
+      summary: List and search available items
       operationId: listItems
       parameters:
         - name: q
           in: query
-          description: Search items by title
+          description: Search by item name
           schema:
             type: string
         - name: category
           in: query
+          description: Filter by category
           schema:
             type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [pricePerDay, createdAt]
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
       responses:
         '200':
           description: Items retrieved successfully
@@ -49,23 +138,27 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Item'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+        '400':
+          $ref: '#/components/responses/ValidationError'
 
-  /items/{itemId}:
-    get:
+    post:
       tags:
         - Items
-      summary: Get item details
-      operationId: getItem
-      parameters:
-        - name: itemId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+      summary: Create a new item
+      operationId: createItem
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemCreateRequest'
       responses:
-        '200':
-          description: Item details retrieved successfully
+        '201':
+          description: Item created successfully
           content:
             application/json:
               schema:
@@ -73,8 +166,89 @@ paths:
                 properties:
                   data:
                     $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /items/{itemId}:
+    parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+
+    get:
+      tags:
+        - Items
+      summary: Get item details
+      operationId: getItem
+      responses:
+        '200':
+          description: Item retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '404':
-          description: Item not found
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags:
+        - Items
+      summary: Update an item
+      operationId: updateItem
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemUpdateRequest'
+      responses:
+        '200':
+          description: Item updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags:
+        - Items
+      summary: Deactivate an item
+      operationId: deactivateItem
+      description: Deactivates an item instead of permanently deleting it.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Item deactivated successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /rental-requests:
     post:
@@ -90,11 +264,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/RentalRequestCreate'
-            example:
-              itemId: 550e8400-e29b-41d4-a716-446655440000
-              startDate: '2026-12-01'
-              endDate: '2026-12-05'
-              message: I would like to rent this item.
       responses:
         '201':
           description: Rental request created successfully
@@ -106,19 +275,18 @@ paths:
                   data:
                     $ref: '#/components/schemas/RentalRequest'
         '400':
-          description: Invalid rental request
+          $ref: '#/components/responses/ValidationError'
         '401':
-          description: Authentication required
+          $ref: '#/components/responses/Unauthorized'
         '409':
-          description: Rental period is unavailable
+          $ref: '#/components/responses/Conflict'
 
   /rental-requests/{requestId}:
     patch:
       tags:
         - Rental Requests
       summary: Approve or reject a rental request
-      operationId: decideRentalRequest
-      description: Only the owner of the item can make this decision.
+      operationId: processRentalRequest
       security:
         - bearerAuth: []
       parameters:
@@ -133,23 +301,10 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - decision
-              properties:
-                decision:
-                  type: string
-                  enum:
-                    - APPROVED
-                    - REJECTED
-                ownerNote:
-                  type: string
-            example:
-              decision: APPROVED
-              ownerNote: Your request is accepted.
+              $ref: '#/components/schemas/RentalRequestDecision'
       responses:
         '200':
-          description: Rental request decision processed
+          description: Rental request processed successfully
           content:
             application/json:
               schema:
@@ -157,19 +312,71 @@ paths:
                 properties:
                   data:
                     type: object
+                    required:
+                      - request
+                      - rental
                     properties:
                       request:
                         $ref: '#/components/schemas/RentalRequest'
                       rental:
-                        $ref: '#/components/schemas/Rental'
+                        description: Rental created when approved; null when rejected.
+                        nullable: true
+                        allOf:
+                          - $ref: '#/components/schemas/Rental'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '401':
-          description: Authentication required
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Only the item owner can decide this request
+          $ref: '#/components/responses/Forbidden'
         '404':
-          description: Rental request not found
+          $ref: '#/components/responses/NotFound'
         '409':
-          description: Request is no longer pending or rental period conflicts
+          $ref: '#/components/responses/Conflict'
+
+  /rentals:
+    get:
+      tags:
+        - Rentals
+      summary: List rentals of the authenticated user
+      operationId: listRentals
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [CONFIRMED, ACTIVE, COMPLETED, CANCELLED]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: Rentals retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Rental'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /rentals/{rentalId}:
     get:
@@ -188,7 +395,7 @@ paths:
             format: uuid
       responses:
         '200':
-          description: Rental details retrieved successfully
+          description: Rental retrieved successfully
           content:
             application/json:
               schema:
@@ -197,13 +404,56 @@ paths:
                   data:
                     $ref: '#/components/schemas/Rental'
         '401':
-          description: Authentication required
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: User is not involved in this rental
+          $ref: '#/components/responses/Forbidden'
         '404':
-          description: Rental not found
+          $ref: '#/components/responses/NotFound'
+
+  /rentals/{rentalId}/reviews:
+    post:
+      tags:
+        - Reviews
+      summary: Submit a review for a completed rental
+      operationId: createReview
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rentalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewCreateRequest'
+      responses:
+        '201':
+          description: Review created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Review'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
 components:
+
   securitySchemes:
     bearerAuth:
       type: http
@@ -211,15 +461,79 @@ components:
       bearerFormat: JWT
 
   schemas:
-    Item:
+
+    RegisterRequest:
       type: object
       required:
-        - itemId
-        - ownerId
-        - title
-        - category
-        - dailyPrice
-        - status
+        - fullName
+        - email
+        - password
+      properties:
+        fullName:
+          type: string
+          example: Nguyen Van A
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: Password123
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    LoginResponse:
+      type: object
+      required:
+        - accessToken
+        - tokenType
+        - user
+      properties:
+        accessToken:
+          type: string
+          description: JWT access token
+        tokenType:
+          type: string
+          example: Bearer
+        user:
+          $ref: '#/components/schemas/User'
+
+    User:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          nullable: true
+        role:
+          type: string
+          enum: [USER, ADMIN]
+        createdAt:
+          type: string
+          format: date-time
+
+    Item:
+      type: object
       properties:
         itemId:
           type: string
@@ -227,23 +541,67 @@ components:
         ownerId:
           type: string
           format: uuid
-        title:
+        name:
           type: string
         description:
           type: string
         category:
           type: string
-        dailyPrice:
+        pricePerDay:
           type: number
-          minimum: 0.01
+          format: double
+          minimum: 0
+        deposit:
+          type: number
+          format: double
+          minimum: 0
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+        createdAt:
+          type: string
+          format: date-time
+
+    ItemCreateRequest:
+      type: object
+      required:
+        - name
+        - category
+        - pricePerDay
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        pricePerDay:
+          type: number
+          minimum: 0
+        deposit:
+          type: number
+          minimum: 0
+          default: 0
+
+    ItemUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        pricePerDay:
+          type: number
+          minimum: 0
         deposit:
           type: number
           minimum: 0
         status:
           type: string
-          enum:
-            - ACTIVE
-            - INACTIVE
+          enum: [ACTIVE, INACTIVE]
 
     RentalRequestCreate:
       type: object
@@ -266,13 +624,6 @@ components:
 
     RentalRequest:
       type: object
-      required:
-        - requestId
-        - itemId
-        - renterId
-        - startDate
-        - endDate
-        - status
       properties:
         requestId:
           type: string
@@ -289,24 +640,31 @@ components:
         endDate:
           type: string
           format: date
+        message:
+          type: string
         status:
           type: string
-          enum:
-            - PENDING
-            - APPROVED
-            - REJECTED
-        message:
+          enum: [PENDING, APPROVED, REJECTED]
+        ownerNote:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    RentalRequestDecision:
+      type: object
+      required:
+        - decision
+      properties:
+        decision:
+          type: string
+          enum: [APPROVED, REJECTED]
+        ownerNote:
           type: string
 
     Rental:
       type: object
-      required:
-        - rentalId
-        - requestId
-        - itemId
-        - renterId
-        - ownerId
-        - status
       properties:
         rentalId:
           type: string
@@ -329,10 +687,116 @@ components:
         endDate:
           type: string
           format: date
+        totalPrice:
+          type: number
+          format: double
         status:
           type: string
-          enum:
-            - CONFIRMED
-            - ACTIVE
-            - COMPLETED
-            - CANCELLED
+          enum: [CONFIRMED, ACTIVE, COMPLETED, CANCELLED]
+        createdAt:
+          type: string
+          format: date-time
+
+    ReviewCreateRequest:
+      type: object
+      required:
+        - reviewType
+        - rating
+      properties:
+        reviewType:
+          type: string
+          enum: [ITEM, OWNER]
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+
+    Review:
+      type: object
+      properties:
+        reviewId:
+          type: string
+          format: uuid
+        rentalId:
+          type: string
+          format: uuid
+        reviewerId:
+          type: string
+          format: uuid
+        reviewType:
+          type: string
+          enum: [ITEM, OWNER]
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+
+  responses:
+
+    ValidationError:
+      description: Invalid request data
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Unauthorized:
+      description: Authentication required or token is invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Forbidden:
+      description: User does not have permission
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: Requested resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Conflict:
+      description: Business rule or resource conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
