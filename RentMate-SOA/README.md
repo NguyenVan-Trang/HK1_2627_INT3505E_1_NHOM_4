@@ -200,7 +200,7 @@ Dự án được phát triển theo từng giai đoạn. Cần phân biệt gi�
 | Get Rental Detail API | Đã có bản demo |
 | Authentication thực tế bằng JWT | Chưa hoàn thành |
 | Database Integration | Chưa hoàn thành |
-| Item CRUD đầy đủ | Chưa hoàn thành |
+| Item CRUD | Đã có bản demo in-memory; chưa tích hợp database |
 | Rental Listing API | Chưa hoàn thành |
 | Review API | Chưa hoàn thành |
 

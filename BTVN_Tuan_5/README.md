@@ -94,20 +94,18 @@ Trong Swagger UI, chọn endpoint, nhấn **Try it out**, nhập tham số hoặ
 ---
 
 ## 4. Kiểm thử
-Các endpoint được kiểm thử bằng Swagger UI thông qua chức năng **Try it out**. Những trường hợp kiểm thử bao gồm:
-- Tạo task với dữ liệu hợp lệ.
-- Cập nhật task và kiểm tra lại dữ liệu.
-- Tạo task thiếu trường bắt buộc.
-- Gửi trạng thái không hợp lệ.
-- Gửi request không có Bearer token.
-- Truy cập task không tồn tại.
+Các endpoint được kiểm thử thủ công bằng chức năng **Try it out** trên Swagger UI (`/docs`):
+- GET danh sách task trả `200`; GET task hợp lệ và PATCH hợp lệ cũng trả `200`. [GET danh sách](images/13_get_tasks_200.png), [GET task](images/16_get_task_by_id_200.png), [PATCH thành công](images/17_patch_task_200.png).
+- Tạo task hợp lệ trả `201`; thiếu `title` hoặc gửi `status` không thuộc `open`/`done` trả `400`. [POST thành công](images/15_post_tasks_201.png), [thiếu title](images/08_post_missing_title_400.png), [status không hợp lệ](images/09_post_invalid_status_400.png).
+- PATCH với `status` không hợp lệ trả `400` và task giữ nguyên dữ liệu. [PATCH lỗi](images/10_patch_invalid_status_400.png).
+- Thiếu Authorization header khi gọi endpoint cần xác thực, bao gồm DELETE, trả `401`; task ID không tồn tại trả `404`. [Thiếu xác thực](images/03_get_task_401.png), [PATCH task không tồn tại](images/11_patch_not_exist_task_404.png).
+- DELETE task tồn tại trả `204`; DELETE không có Authorization header trả `401`; DELETE task không tồn tại trả `404`. Gọi GET sau khi xóa cũng trả `404`. [DELETE thành công](images/18_delete_task_204.png), [DELETE task không tồn tại](images/14_delete_404.png).
 
-Kết quả kiểm thử được đối chiếu với mã HTTP và response body được mô tả trong OpenAPI.
 
 ---
 
 ## 5. Giới hạn hiện tại
 - Dữ liệu task hiện được lưu trong bộ nhớ của ứng dụng, do đó không được bảo đảm tồn tại sau khi ứng dụng khởi động lại.
-- Kiểm tra Bearer token hiện tại chỉ xác nhận định dạng header, chưa thực hiện xác minh JWT thực sự.
+- Cơ chế xác thực hiện tại chỉ kiểm tra định dạng Authorization header và token không rỗng, chưa xác minh JWT thực sự.
 
 Các giới hạn này có thể được cải thiện trong những phiên bản tiếp theo bằng cách bổ sung cơ sở dữ liệu và cơ chế xác thực đầy đủ.
