@@ -1,8 +1,10 @@
 
+from datetime import date, datetime, timezone
+from math import isfinite
+from uuid import UUID, uuid4
+
 from flask import Flask, jsonify, request
 from flask_cors import CORS
-from uuid import UUID, uuid4
-from datetime import date
 
 app = Flask(__name__)
 CORS(app)
@@ -69,20 +71,20 @@ items = [
     {
         "itemId": "550e8400-e29b-41d4-a716-446655440001",
         "ownerId": OWNER_ID,
-        "title": "Canon EOS M50",
+        "name": "Canon EOS M50",
         "description": "Máy ảnh mirrorless dùng cho chụp ảnh và quay video.",
         "category": "Electronics",
-        "dailyPrice": 200000,
+        "pricePerDay": 200000,
         "deposit": 1000000,
         "status": "ACTIVE"
     },
     {
         "itemId": "550e8400-e29b-41d4-a716-446655440002",
         "ownerId": OTHER_USER_ID,
-        "title": "Camping Tent",
+        "name": "Camping Tent",
         "description": "Lều cắm trại dành cho 2-3 người.",
         "category": "Outdoor",
-        "dailyPrice": 150000,
+        "pricePerDay": 150000,
         "deposit": 500000,
         "status": "ACTIVE"
     }
@@ -109,6 +111,52 @@ def health_check():
     return jsonify({"status": "healthy"}), 200
 
 
+def validate_item_payload(data, required_fields=(), allow_status=True):
+    if not isinstance(data, dict):
+        return "Request body must be a JSON object"
+
+    if not data:
+        return "Request body must not be empty"
+
+    allowed_fields = {
+        "name", "description", "category", "pricePerDay", "deposit", "status"
+    }
+    if not allow_status:
+        allowed_fields.remove("status")
+    unknown_fields = set(data) - allowed_fields
+    if unknown_fields:
+        return "Unsupported field(s): " + ", ".join(sorted(unknown_fields))
+
+    missing_fields = set(required_fields) - set(data)
+    if missing_fields:
+        return "Required field(s) missing: " + ", ".join(sorted(missing_fields))
+
+    for field in ("name", "category"):
+        if field in data and (
+            not isinstance(data[field], str) or not data[field].strip()
+        ):
+            return f"{field} must be a non-empty string"
+
+    if "description" in data and not isinstance(data["description"], str):
+        return "description must be a string"
+
+    for field in ("pricePerDay", "deposit"):
+        if field in data:
+            value = data[field]
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or value < 0
+                or (isinstance(value, float) and not isfinite(value))
+            ):
+                return f"{field} must be a non-negative number"
+
+    if "status" in data and data["status"] not in ("ACTIVE", "INACTIVE"):
+        return "status must be ACTIVE or INACTIVE"
+
+    return None
+
+
 # ==================================================
 # 4. GET /api/v1/items
 # List and search available items
@@ -127,7 +175,7 @@ def list_items():
     if keyword:
         result = [
             item for item in result
-            if keyword in item["title"].lower()
+            if keyword in item["name"].lower()
         ]
 
     if category:
@@ -170,6 +218,114 @@ def get_item(item_id):
     return jsonify({
         "data": item
     }), 200
+
+
+@app.route("/api/v1/items", methods=["POST"])
+def create_item():
+    owner_id = get_current_user()
+    if owner_id is None:
+        return error_response(
+            "UNAUTHORIZED",
+            "A valid Bearer token is required",
+            401
+        )
+
+    data = request.get_json(silent=True)
+    validation_error = validate_item_payload(
+        data,
+        required_fields=("name", "category", "pricePerDay"),
+        allow_status=False
+    )
+    if validation_error:
+        return error_response("INVALID_ITEM_DATA", validation_error, 400)
+
+    item = {
+        "itemId": str(uuid4()),
+        "ownerId": owner_id,
+        "name": data["name"].strip(),
+        "description": data.get("description", "").strip(),
+        "category": data["category"].strip(),
+        "pricePerDay": data["pricePerDay"],
+        "deposit": data.get("deposit", 0),
+        "status": "ACTIVE",
+        "createdAt": datetime.now(timezone.utc).isoformat()
+    }
+    items.append(item)
+
+    return jsonify({"data": item}), 201
+
+
+@app.route("/api/v1/items/<item_id>", methods=["PATCH"])
+def update_item(item_id):
+    owner_id = get_current_user()
+    if owner_id is None:
+        return error_response(
+            "UNAUTHORIZED",
+            "A valid Bearer token is required",
+            401
+        )
+
+    if not is_valid_uuid(item_id):
+        return error_response(
+            "INVALID_ITEM_ID",
+            "itemId must be a valid UUID",
+            400
+        )
+
+    item = next((entry for entry in items if entry["itemId"] == item_id), None)
+    if item is None:
+        return error_response("ITEM_NOT_FOUND", "Item not found", 404)
+
+    if item["ownerId"] != owner_id:
+        return error_response(
+            "FORBIDDEN",
+            "Only the item owner can update this item",
+            403
+        )
+
+    data = request.get_json(silent=True)
+    validation_error = validate_item_payload(data)
+    if validation_error:
+        return error_response("INVALID_ITEM_DATA", validation_error, 400)
+
+    item.update({
+        field: value.strip() if field in ("name", "category", "description") else value
+        for field, value in data.items()
+    })
+
+    return jsonify({"data": item}), 200
+
+
+@app.route("/api/v1/items/<item_id>", methods=["DELETE"])
+def deactivate_item(item_id):
+    owner_id = get_current_user()
+    if owner_id is None:
+        return error_response(
+            "UNAUTHORIZED",
+            "A valid Bearer token is required",
+            401
+        )
+
+    if not is_valid_uuid(item_id):
+        return error_response(
+            "INVALID_ITEM_ID",
+            "itemId must be a valid UUID",
+            400
+        )
+
+    item = next((entry for entry in items if entry["itemId"] == item_id), None)
+    if item is None:
+        return error_response("ITEM_NOT_FOUND", "Item not found", 404)
+
+    if item["ownerId"] != owner_id:
+        return error_response(
+            "FORBIDDEN",
+            "Only the item owner can deactivate this item",
+            403
+        )
+
+    item["status"] = "INACTIVE"
+    return "", 204
 
 
 # ==================================================
