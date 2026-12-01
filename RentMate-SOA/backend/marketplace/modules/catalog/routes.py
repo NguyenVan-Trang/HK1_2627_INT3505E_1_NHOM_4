@@ -2,7 +2,7 @@ from uuid import UUID
 
 from flask import Blueprint, jsonify, request
 
-from backend.marketplace.auth import get_current_user
+from flask_jwt_extended import get_jwt_identity, jwt_required
 from backend.marketplace.modules.catalog.repository import (
     find_asset,
     list_active_assets,
@@ -109,8 +109,9 @@ def get_item(item_id):
 
 
 @catalog_api.route("/items", methods=["POST"])
+@jwt_required()
 def create_item():
-    owner_id = get_current_user()
+    owner_id = get_jwt_identity()
     if owner_id is None:
         return error_response(
             "UNAUTHORIZED",
@@ -140,15 +141,17 @@ def create_item():
 
 
 @catalog_api.route("/items/<item_id>", methods=["PATCH"])
+@jwt_required()
 def update_item(item_id):
-    owner_id = get_current_user()
-    if owner_id is None:
-        return error_response(
-            "UNAUTHORIZED",
-            "A valid Bearer token is required",
-            401,
-        )
+    owner_id = get_jwt_identity()
 
+    if not is_valid_uuid(item_id):
+        return error_response(
+            "INVALID_ITEM_ID",
+            "itemId must be a valid UUID",
+            400,
+        )
+    
     if not is_valid_uuid(item_id):
         return error_response(
             "INVALID_ITEM_ID",
@@ -176,14 +179,9 @@ def update_item(item_id):
 
 
 @catalog_api.route("/items/<item_id>", methods=["DELETE"])
+@jwt_required()
 def delete_item(item_id):
-    owner_id = get_current_user()
-    if owner_id is None:
-        return error_response(
-            "UNAUTHORIZED",
-            "A valid Bearer token is required",
-            401,
-        )
+    owner_id = get_jwt_identity()
 
     if not is_valid_uuid(item_id):
         return error_response(

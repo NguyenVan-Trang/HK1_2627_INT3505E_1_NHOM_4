@@ -54,6 +54,16 @@ class Asset(db.Model):
         order_by="AssetImage.position",
     )
 
+    rental_requests = db.relationship(
+        "RentalRequest",
+        back_populates="asset",
+    )
+
+    rentals = db.relationship(
+        "Rental",
+        back_populates="asset",
+    )
+
     def to_api_dict(self):
         created_at = self.created_at
         if created_at.tzinfo is None:

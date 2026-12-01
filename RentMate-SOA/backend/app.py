@@ -1,16 +1,18 @@
-
 import os
 from datetime import date
 from uuid import UUID, uuid4
 
 from flask import Blueprint, Flask, jsonify, request
 from flask_cors import CORS
+from sqlalchemy import select
 
-from backend.marketplace.auth import get_current_user
-from backend.marketplace.extensions import db, migrate
-from backend.marketplace.models import Asset
+from flask_jwt_extended import get_jwt_identity, jwt_required
+from backend.marketplace.extensions import db, migrate, jwt
+from backend.marketplace.models import Asset, Rental, RentalRequest
 from backend.marketplace.modules.catalog import catalog_api
+from backend.marketplace.modules.auth import auth_api
 from backend.marketplace.seed_data import seed_marketplace
+
 
 legacy_api = Blueprint("legacy_api", __name__)
 
@@ -42,11 +44,6 @@ def dates_overlap(start1, end1, start2, end2):
     return start1 <= end2 and start2 <= end1
 
 
-# Rental data remains in-memory until its database module is implemented.
-rental_requests = []
-rentals = []
-
-
 # ==================================================
 # 3. HOME AND HEALTH CHECK
 # ==================================================
@@ -70,8 +67,9 @@ def health_check():
 # ==================================================
 
 @legacy_api.route("/api/v1/rental-requests", methods=["POST"])
+@jwt_required()
 def create_rental_request():
-    renter_id = get_current_user()
+    renter_id = get_jwt_identity()
 
     if renter_id is None:
         return error_response(
@@ -137,76 +135,84 @@ def create_rental_request():
             400
         )
 
-    if start_date < date.today() or end_date < start_date:
+    if start_date < date.today() or end_date <= start_date:
         return error_response(
             "INVALID_DATE_RANGE",
             "Rental dates must be valid and in the future",
             400
         )
 
-    # Prevent overlap with approved or active rentals.
-    for rental in rentals:
-        if (
-            rental["itemId"] == item_id
-            and rental["status"] in ["CONFIRMED", "ACTIVE"]
-            and dates_overlap(
-                start_date,
-                end_date,
-                parse_date(rental["startDate"]),
-                parse_date(rental["endDate"])
-            )
-        ):
-            return error_response(
-                "RENTAL_PERIOD_UNAVAILABLE",
-                "Rental period is unavailable",
-                409
-            )
+    # Check overlapping confirmed or active rentals in database.
+    overlapping_rental = db.session.scalar(
+        select(Rental).where(
+            Rental.asset_id == item_id,
+            Rental.status.in_(["CONFIRMED", "ACTIVE"]),
+            Rental.start_date <= end_date,
+            Rental.end_date >= start_date
+        )
+    )
 
-    # Prevent duplicate overlapping pending requests
-    # from the same renter.
-    for existing in rental_requests:
-        if (
-            existing["itemId"] == item_id
-            and existing["renterId"] == renter_id
-            and existing["status"] == "PENDING"
-            and dates_overlap(
-                start_date,
-                end_date,
-                parse_date(existing["startDate"]),
-                parse_date(existing["endDate"])
-            )
-        ):
-            return error_response(
-                "RENTAL_REQUEST_CONFLICT",
-                "You already have an overlapping pending request",
-                409
-            )
+    if overlapping_rental is not None:
+        return error_response(
+            "RENTAL_PERIOD_UNAVAILABLE",
+            "Rental period is unavailable",
+            409
+        )
 
-    new_request = {
-        "requestId": str(uuid4()),
-        "itemId": item_id,
-        "renterId": renter_id,
-        "startDate": start_date.isoformat(),
-        "endDate": end_date.isoformat(),
-        "status": "PENDING",
-        "message": data.get("message", "")
+    # Check overlapping pending requests from the same renter.
+    overlapping_request = db.session.scalar(
+        select(RentalRequest).where(
+            RentalRequest.asset_id == item_id,
+            RentalRequest.renter_id == renter_id,
+            RentalRequest.status == "PENDING",
+            RentalRequest.start_date <= end_date,
+            RentalRequest.end_date >= start_date
+        )
+    )
+
+    if overlapping_request is not None:
+        return error_response(
+            "RENTAL_REQUEST_CONFLICT",
+            "You already have an overlapping pending request",
+            409
+        )
+
+    new_request = RentalRequest(
+        request_id=str(uuid4()),
+        asset_id=item_id,
+        renter_id=renter_id,
+        start_date=start_date,
+        end_date=end_date,
+        status="PENDING",
+        message=data.get("message", "")
+    )
+
+    try:
+        db.session.add(new_request)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+
+    response_data = {
+        "requestId": new_request.request_id,
+        "itemId": new_request.asset_id,
+        "renterId": new_request.renter_id,
+        "startDate": new_request.start_date.isoformat(),
+        "endDate": new_request.end_date.isoformat(),
+        "status": new_request.status,
+        "message": new_request.message
     }
 
-    rental_requests.append(new_request)
-
     return jsonify({
-        "data": new_request
+        "data": response_data
     }), 201
 
 
-# ==================================================
-# 7. PATCH /api/v1/rental-requests/{requestId}
-# Owner approves or rejects a request
-# ==================================================
-
 @legacy_api.route("/api/v1/rental-requests/<request_id>", methods=["PATCH"])
+@jwt_required()
 def decide_rental_request(request_id):
-    owner_id = get_current_user()
+    owner_id = get_jwt_identity()
 
     if owner_id is None:
         return error_response(
@@ -215,10 +221,8 @@ def decide_rental_request(request_id):
             401
         )
 
-    rental_request = next(
-        (x for x in rental_requests if x["requestId"] == request_id),
-        None
-    )
+    # Find rental request in database.
+    rental_request = db.session.get(RentalRequest, request_id)
 
     if rental_request is None:
         return error_response(
@@ -227,16 +231,15 @@ def decide_rental_request(request_id):
             404
         )
 
-    item = db.session.get(Asset, rental_request["itemId"])
-
-    if item is None or item.owner_id != owner_id:
+    # Verify that the current user owns the requested asset.
+    if rental_request.asset.owner_id != owner_id:
         return error_response(
             "FORBIDDEN",
             "Only the item owner can decide this request",
             403
         )
 
-    if rental_request["status"] != "PENDING":
+    if rental_request.status != "PENDING":
         return error_response(
             "REQUEST_ALREADY_PROCESSED",
             "Request is no longer pending",
@@ -261,69 +264,87 @@ def decide_rental_request(request_id):
             400
         )
 
-    # Check for conflicting confirmed rentals before approval.
+    new_rental = None
+
+    # Approve request.
     if decision == "APPROVED":
-        request_start = parse_date(rental_request["startDate"])
-        request_end = parse_date(rental_request["endDate"])
+        overlapping_rental = db.session.scalar(
+            select(Rental).where(
+                Rental.asset_id == rental_request.asset_id,
+                Rental.status.in_(["CONFIRMED", "ACTIVE"]),
+                Rental.start_date <= rental_request.end_date,
+                Rental.end_date >= rental_request.start_date
+            )
+        )
 
-        for rental in rentals:
-            if (
-                rental["itemId"] == rental_request["itemId"]
-                and rental["status"] in ["CONFIRMED", "ACTIVE"]
-                and dates_overlap(
-                    request_start,
-                    request_end,
-                    parse_date(rental["startDate"]),
-                    parse_date(rental["endDate"])
-                )
-            ):
-                return error_response(
-                    "RENTAL_PERIOD_CONFLICT",
-                    "Rental period conflicts with another rental",
-                    409
-                )
+        if overlapping_rental is not None:
+            return error_response(
+                "RENTAL_PERIOD_CONFLICT",
+                "Rental period conflicts with another rental",
+                409
+            )
 
-        rental_request["status"] = "APPROVED"
+        rental_request.status = "APPROVED"
 
-        new_rental = {
-            "rentalId": str(uuid4()),
-            "requestId": rental_request["requestId"],
-            "itemId": rental_request["itemId"],
-            "renterId": rental_request["renterId"],
-            "ownerId": owner_id,
-            "startDate": rental_request["startDate"],
-            "endDate": rental_request["endDate"],
-            "status": "CONFIRMED"
+        new_rental = Rental(
+            rental_id=str(uuid4()),
+            request_id=rental_request.request_id,
+            asset_id=rental_request.asset_id,
+            renter_id=rental_request.renter_id,
+            owner_id=owner_id,
+            start_date=rental_request.start_date,
+            end_date=rental_request.end_date,
+            status="CONFIRMED"
+        )
+
+        db.session.add(new_rental)
+
+    else:
+        # Reject request.
+        rental_request.status = "REJECTED"
+
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+
+    request_response = {
+        "requestId": rental_request.request_id,
+        "itemId": rental_request.asset_id,
+        "renterId": rental_request.renter_id,
+        "startDate": rental_request.start_date.isoformat(),
+        "endDate": rental_request.end_date.isoformat(),
+        "status": rental_request.status,
+        "message": rental_request.message
+    }
+
+    rental_response = None
+
+    if new_rental is not None:
+        rental_response = {
+            "rentalId": new_rental.rental_id,
+            "requestId": new_rental.request_id,
+            "itemId": new_rental.asset_id,
+            "renterId": new_rental.renter_id,
+            "ownerId": new_rental.owner_id,
+            "startDate": new_rental.start_date.isoformat(),
+            "endDate": new_rental.end_date.isoformat(),
+            "status": new_rental.status
         }
-
-        rentals.append(new_rental)
-
-        return jsonify({
-            "data": {
-                "request": rental_request,
-                "rental": new_rental
-            }
-        }), 200
-
-    # Reject request
-    rental_request["status"] = "REJECTED"
 
     return jsonify({
         "data": {
-            "request": rental_request,
-            "rental": None
+            "request": request_response,
+            "rental": rental_response
         }
     }), 200
 
 
-# ==================================================
-# 8. GET /api/v1/rentals/{rentalId}
-# Get rental details
-# ==================================================
-
 @legacy_api.route("/api/v1/rentals/<rental_id>", methods=["GET"])
+@jwt_required()
 def get_rental(rental_id):
-    user_id = get_current_user()
+    user_id = get_jwt_identity()
 
     if user_id is None:
         return error_response(
@@ -332,10 +353,8 @@ def get_rental(rental_id):
             401
         )
 
-    rental = next(
-        (x for x in rentals if x["rentalId"] == rental_id),
-        None
-    )
+    # Find rental in database.
+    rental = db.session.get(Rental, rental_id)
 
     if rental is None:
         return error_response(
@@ -344,41 +363,77 @@ def get_rental(rental_id):
             404
         )
 
-    if user_id not in [rental["renterId"], rental["ownerId"]]:
+    # Only renter and owner can view rental details.
+    if user_id not in [rental.renter_id, rental.owner_id]:
         return error_response(
             "FORBIDDEN",
             "User is not involved in this rental",
             403
         )
 
+    rental_data = {
+        "rentalId": rental.rental_id,
+        "requestId": rental.request_id,
+        "itemId": rental.asset_id,
+        "renterId": rental.renter_id,
+        "ownerId": rental.owner_id,
+        "startDate": rental.start_date.isoformat(),
+        "endDate": rental.end_date.isoformat(),
+        "status": rental.status
+    }
+
     return jsonify({
-        "data": rental
-    }), 200
+        "data": rental_data
+    }), 200 
 
 
 def create_app(test_config=None):
-    flask_app = Flask(__name__, instance_relative_config=True)
+    flask_app = Flask(__name__)
+
+    # Store SQLite database inside backend/, not Flask instance/.
+    database_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "rentmate.sqlite3",
+    )
+
+    database_uri = os.environ.get("DATABASE_URL") or (
+        "sqlite:///" + database_path.replace("\\", "/")
+    )
+
     flask_app.config.from_mapping(
-        SECRET_KEY=os.environ.get("SECRET_KEY", "local-development-key"),
-        SQLALCHEMY_DATABASE_URI=os.environ.get(
-            "DATABASE_URL",
-            "sqlite:///rentmate.sqlite3",
+        SECRET_KEY=os.environ.get(
+            "SECRET_KEY",
+            "local-development-key",
         ),
+        JWT_SECRET_KEY=os.environ.get(
+            "JWT_SECRET_KEY",
+            os.environ.get("SECRET_KEY", "local-development-key"),
+        ),
+        JWT_ACCESS_TOKEN_EXPIRES=3600,
+        SQLALCHEMY_DATABASE_URI=database_uri,
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
     )
+
     if test_config:
         flask_app.config.update(test_config)
 
-    os.makedirs(flask_app.instance_path, exist_ok=True)
     db.init_app(flask_app)
+    jwt.init_app(flask_app)
+
     migrate.init_app(
         flask_app,
         db,
-        directory=os.path.join(os.path.dirname(__file__), "migrations"),
+        directory=os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "migrations",
+        ),
     )
+
     CORS(flask_app)
+
     flask_app.register_blueprint(legacy_api)
     flask_app.register_blueprint(catalog_api)
+    flask_app.register_blueprint(auth_api)
 
     @flask_app.cli.command("seed-data")
     def seed_data_command():
@@ -391,6 +446,7 @@ def create_app(test_config=None):
         )
 
     return flask_app
+
 
 
 app = create_app()
