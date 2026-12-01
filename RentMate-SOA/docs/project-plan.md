@@ -66,14 +66,14 @@ Các thành viên phối hợp trong quá trình tích hợp và kiểm thử h�
 
 ### Tasks
 - Tích hợp SQLite và SQLAlchemy.
-- Tạo các model User, Item, RentalRequest, Rental và Review.
+- Tạo các model User, Category, Asset và AssetImage; bảng lưu Item dùng tên `assets`.
 - Khai báo Primary Key và Foreign Key.
 - Thiết lập các quan hệ giữa các model.
 - Thiết lập cơ chế khởi tạo database.
 
 ### Acceptance Criteria
 - Database được khởi tạo thành công.
-- Các bảng được tạo đúng theo ERD.
+- Các bảng User, Category, Asset và AssetImage được tạo đúng theo ERD.
 - Các quan hệ khóa ngoại hoạt động.
 - Có thể thêm và truy vấn dữ liệu thông qua SQLAlchemy.
 
@@ -129,7 +129,7 @@ Các thành viên phối hợp trong quá trình tích hợp và kiểm thử h�
 - Xây dựng POST `/items`.
 - Xây dựng PATCH `/items/{itemId}`.
 - Xây dựng DELETE `/items/{itemId}`.
-- Tích hợp Item Model với Database.
+- Tích hợp model `Asset` với bảng `assets`; API giữ resource `Item`.
 - Kiểm tra quyền sở hữu khi cập nhật hoặc ngừng đăng đồ dùng.
 
 ### Acceptance Criteria
@@ -148,14 +148,17 @@ Các thành viên phối hợp trong quá trình tích hợp và kiểm thử h�
 
 ### Tasks
 - Chuẩn bị dữ liệu mẫu cho Users.
-- Chuẩn bị dữ liệu mẫu cho Items.
+- Chuẩn bị dữ liệu mẫu cho Assets, liên kết User và Category hợp lệ.
 - Tạo một số danh mục đồ dùng.
+- Hash password của demo Users; không ghi đè tài khoản đã tồn tại.
+- Chạy seed trong transaction và đảm bảo có thể chạy lặp an toàn.
 - Kiểm tra dữ liệu mẫu với API GET `/items`.
 
 ### Acceptance Criteria
 - Database có dữ liệu mẫu để kiểm thử.
 - Có thể sử dụng dữ liệu mẫu trong Swagger UI hoặc Postman.
 - Dữ liệu mẫu không vi phạm các ràng buộc của Database.
+- Seed không xóa dữ liệu hiện có và không tạo bảng `items`.
 
 ## Issue 13.7 — Backend Integration Checkpoint
 

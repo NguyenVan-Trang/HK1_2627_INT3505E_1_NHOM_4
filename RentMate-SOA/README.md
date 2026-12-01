@@ -146,7 +146,7 @@ API Contract mục tiêu của MVP gồm 12 endpoint:
 |---|---|---|---|
 | Authentication | POST | `/auth/register` | Register account |
 | Authentication | POST | `/auth/login` | Login |
-| Items | GET | `/items` | List and search items |
+| Items | GET | `/items` | List/search/filter items with pagination and sorting |
 | Items | GET | `/items/{itemId}` | Get item details |
 | Items | POST | `/items` | Create item |
 | Items | PATCH | `/items/{itemId}` | Update item |
@@ -199,17 +199,18 @@ Dự án được phát triển theo từng giai đoạn. Cần phân biệt gi�
 | Process Rental Request API | Đã có bản demo |
 | Get Rental Detail API | Đã có bản demo |
 | Authentication thực tế bằng JWT | Chưa hoàn thành |
-| Database Integration | Chưa hoàn thành |
-| Item CRUD | Đã có bản demo in-memory; chưa tích hợp database |
+| Marketplace Database | Đã tích hợp SQLite/SQLAlchemy cho users, categories, assets và asset_images |
+| Item CRUD | Dùng SQLAlchemy `Asset` trong bảng `assets`; API resource vẫn là `items` |
 | Rental Listing API | Chưa hoàn thành |
 | Review API | Chưa hoàn thành |
 
 **Lưu ý về bản demo hiện tại:**
 
-- Backend Flask đang sử dụng dữ liệu in-memory.
-- Dữ liệu demo sẽ bị đặt lại khi khởi động lại server.
+- Item API đọc/ghi dữ liệu từ SQLite; seed gồm 8 users, 10 categories và 30 assets.
+- Rental requests và rentals hiện vẫn dùng dữ liệu in-memory, sẽ bị đặt lại khi khởi động lại server.
 - Một số API sử dụng demo token để mô phỏng người dùng.
-- Chưa có đầy đủ tích hợp SQLite, SQLAlchemy và JWT thực tế.
+- JWT thực tế và persistence cho Rental/Review chưa hoàn thành.
+- Seed Data chạy thủ công bằng lệnh `seed-data`; lệnh có thể chạy lại và không ghi đè user có sẵn.
 - 12 endpoint trong OpenAPI là phạm vi API mục tiêu của MVP, không phải danh sách API đã hoàn thành triển khai.
 
 ---
@@ -223,7 +224,15 @@ RentMate/
 │
 ├── backend/
 │   ├── app.py
-│   └── ...
+│   ├── migrations/
+│   └── marketplace/
+│       ├── extensions.py
+│       ├── auth.py
+│       ├── models/
+│       ├── modules/catalog/
+│       └── seed_data.py
+├── instance/
+│   └── rentmate.sqlite3
 │
 ├── docs/
 │   ├── RentMate_Project_Brief.md
@@ -283,39 +292,38 @@ Các thành viên cùng thống nhất Resource Model, ERD, OpenAPI Contract và
 - pip
 - Git
 
-### Run Backend Demo
+### Run Backend
 
-Mở terminal tại thư mục `backend`:
+Chạy các lệnh sau từ thư mục `RentMate-SOA`:
 
-```powershell
-cd backend
-```
-
-Cài các package cần thiết cho bản demo hiện tại:
+Cài dependency:
 
 ```powershell
-python -m pip install Flask flask-cors
+python -m pip install -r requirements.txt
 ```
 
-Khởi chạy server:
+Áp dụng migration và tạo dữ liệu mẫu (seed không tự chạy khi khởi động):
 
 ```powershell
-python app.py
+python -m flask --app backend.app:app db upgrade
+python -m flask --app backend.app:app seed-data
 ```
 
-Backend chạy tại:
+Khởi chạy backend:
 
-```text
-http://localhost:5000
+```powershell
+python -m backend.app
 ```
 
-Kiểm tra trạng thái server:
+Backend chạy tại `http://localhost:5000`. Kiểm tra health:
 
 ```powershell
 Invoke-RestMethod -Uri "http://localhost:5000/health" -Method Get
 ```
 
-**Lưu ý:** Các bước trên dành cho Flask demo hiện tại. Khi chuyển sang phiên bản có SQLAlchemy, SQLite và JWT thực tế, nhóm sẽ bổ sung file quản lý dependencies và hướng dẫn thiết lập tương ứng.
+Có thể đặt `DATABASE_URL` để sử dụng database khác; mặc định SQLite nằm tại `instance/rentmate.sqlite3`.
+
+Seed users dùng chung mật khẩu demo `RentMate-Demo-2026!` (được lưu dưới dạng hash). API hiện vẫn xác thực bằng demo Bearer token; đây chưa phải luồng đăng nhập production.
 
 ---
 
