@@ -48,6 +48,8 @@ Business Rules:
 
 Đại diện cho đồ dùng được đăng tải để cho thuê.
 
+API sử dụng resource `Item`; backend lưu resource này bằng SQLAlchemy model `Asset` trong bảng `assets`.
+
 | Attribute | Data Type | Description |
 |---|---|---|
 | itemId | UUID | Định danh đồ dùng |

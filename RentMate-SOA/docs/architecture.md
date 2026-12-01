@@ -2,7 +2,9 @@
 
 ## 1. Tổng quan kiến trúc
 
-RentMate sử dụng kiến trúc Modular Monolith kết hợp Layered Architecture. Hệ thống được triển khai dưới dạng một ứng dụng Backend thống nhất, chia thành các module nghiệp vụ và các tầng xử lý riêng biệt.
+RentMate sử dụng kiến trúc Modular Monolith kết hợp Layered Architecture và Flask Application Factory. Hệ thống được triển khai dưới dạng một ứng dụng Backend thống nhất, chia thành các module nghiệp vụ và các tầng xử lý riêng biệt.
+
+API resource `items` được lưu trong SQLAlchemy model `Asset` và bảng `assets`; không có bảng `items`.
 
 ## 2. Architecture Diagram
 
@@ -17,15 +19,15 @@ flowchart LR
 
         API["<b>API / Controller Layer</b><br/>Auth · Items · Rental Requests · Rentals · Reviews"]
         AUTH["<b>Auth & Authorization</b><br/>JWT Middleware"]
-        SERVICE["<b>Service Layer</b><br/>Auth · Item · Rental · Review Services"]
-        REPO["<b>Repository Layer</b><br/>User · Item · Rental · Review Repositories"]
+        SERVICE["<b>Service Layer</b><br/>Auth · Catalog/Asset · Rental · Review Services"]
+        REPO["<b>Repository Layer</b><br/>User · Category · Asset · Rental Repositories"]
 
         API -->|"Xác thực token"| AUTH
         AUTH -->|"Hợp lệ"| SERVICE
         SERVICE -->|"Truy vấn dữ liệu"| REPO
     end
 
-    DB[("<b>SQLite Database</b><br/>Users · Items · Rental Requests<br/>Rentals · Reviews")]
+    DB[("<b>SQLite Database</b><br/>Users · Categories · Assets · Asset Images<br/>Rental Requests · Rentals · Reviews")]
 
     CLIENT -->|"HTTP / REST API (JSON)"| API
     REPO -->|"SQLAlchemy ORM"| DB
@@ -40,7 +42,7 @@ flowchart LR
 Các module chính:
 
 - **Auth:** Đăng ký và đăng nhập.
-- **Items:** Quản lý và tìm kiếm đồ dùng.
+- **Items:** API resource cho việc quản lý/tìm kiếm; dữ liệu được lưu qua module Catalog dưới dạng Asset.
 - **Rental Requests:** Tạo và xử lý yêu cầu thuê.
 - **Rentals:** Quản lý giao dịch thuê.
 - **Reviews:** Quản lý đánh giá.
@@ -63,7 +65,7 @@ Thành phần này chịu trách nhiệm xác thực và kiểm soát quyền tr
 Các service tương ứng với những module:
 
 - **Auth Service:** Xử lý đăng ký, đăng nhập và xác thực tài khoản.
-- **Item Service:** Xử lý nghiệp vụ đăng và quản lý đồ dùng.
+- **Catalog/Asset Service:** Xử lý nghiệp vụ đăng và quản lý tài sản.
 - **Rental Service:** Xử lý yêu cầu thuê và giao dịch thuê.
 - **Review Service:** Xử lý đánh giá sau giao dịch.
 
@@ -85,12 +87,16 @@ Hệ thống sử dụng SQLite để lưu trữ dữ liệu.
 Các bảng dữ liệu chính:
 
 - Users
-- Items
+- Categories
+- Assets
+- Asset Images
 - Rental Requests
 - Rentals
 - Reviews
 
 Cấu trúc các bảng và mối quan hệ giữa chúng được mô tả trong ERD tại mục 4 của tài liệu thiết kế.
+
+Trong backend hiện tại, SQLite/SQLAlchemy đã được tích hợp cho Users, Categories, Assets và Asset Images. Rental Requests và Rentals vẫn đang dùng dữ liệu in-memory.
 
 ## 4. Công nghệ sử dụng
 
