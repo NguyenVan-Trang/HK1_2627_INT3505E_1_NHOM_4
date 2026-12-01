@@ -1,13 +1,10 @@
-
 from datetime import date, datetime, timezone
 from math import isfinite
 from uuid import UUID, uuid4
 
-from flask import Flask, jsonify, request
-from flask_cors import CORS
+from flask import Blueprint, jsonify, request
 
-app = Flask(__name__)
-CORS(app)
+api_bp = Blueprint("api", __name__)
 
 # ==================================================
 # 1. DEMO USERS AND TOKENS
@@ -98,71 +95,19 @@ rentals = []
 # 3. HOME AND HEALTH CHECK
 # ==================================================
 
-@app.route("/", methods=["GET"])
+@api_bp.route("/", methods=["GET"])
 def home():
     return jsonify({
         "message": "RentMate Backend is running",
         "version": "1.0.0"
     }), 200
 
-
-@app.route("/health", methods=["GET"])
-def health_check():
-    return jsonify({"status": "healthy"}), 200
-
-
-def validate_item_payload(data, required_fields=(), allow_status=True):
-    if not isinstance(data, dict):
-        return "Request body must be a JSON object"
-
-    if not data:
-        return "Request body must not be empty"
-
-    allowed_fields = {
-        "name", "description", "category", "pricePerDay", "deposit", "status"
-    }
-    if not allow_status:
-        allowed_fields.remove("status")
-    unknown_fields = set(data) - allowed_fields
-    if unknown_fields:
-        return "Unsupported field(s): " + ", ".join(sorted(unknown_fields))
-
-    missing_fields = set(required_fields) - set(data)
-    if missing_fields:
-        return "Required field(s) missing: " + ", ".join(sorted(missing_fields))
-
-    for field in ("name", "category"):
-        if field in data and (
-            not isinstance(data[field], str) or not data[field].strip()
-        ):
-            return f"{field} must be a non-empty string"
-
-    if "description" in data and not isinstance(data["description"], str):
-        return "description must be a string"
-
-    for field in ("pricePerDay", "deposit"):
-        if field in data:
-            value = data[field]
-            if (
-                isinstance(value, bool)
-                or not isinstance(value, (int, float))
-                or value < 0
-                or (isinstance(value, float) and not isfinite(value))
-            ):
-                return f"{field} must be a non-negative number"
-
-    if "status" in data and data["status"] not in ("ACTIVE", "INACTIVE"):
-        return "status must be ACTIVE or INACTIVE"
-
-    return None
-
-
 # ==================================================
 # 4. GET /api/v1/items
 # List and search available items
 # ==================================================
 
-@app.route("/api/v1/items", methods=["GET"])
+@api_bp.route("/api/v1/items", methods=["GET"])
 def list_items():
     result = [
         item for item in items
@@ -194,7 +139,7 @@ def list_items():
 # Get item details
 # ==================================================
 
-@app.route("/api/v1/items/<item_id>", methods=["GET"])
+@api_bp.route("/api/v1/items/<item_id>", methods=["GET"])
 def get_item(item_id):
     if not is_valid_uuid(item_id):
         return error_response(
@@ -220,7 +165,7 @@ def get_item(item_id):
     }), 200
 
 
-@app.route("/api/v1/items", methods=["POST"])
+@api_bp.route("/api/v1/items", methods=["POST"])
 def create_item():
     owner_id = get_current_user()
     if owner_id is None:
@@ -255,7 +200,7 @@ def create_item():
     return jsonify({"data": item}), 201
 
 
-@app.route("/api/v1/items/<item_id>", methods=["PATCH"])
+@api_bp.route("/api/v1/items/<item_id>", methods=["PATCH"])
 def update_item(item_id):
     owner_id = get_current_user()
     if owner_id is None:
@@ -296,7 +241,7 @@ def update_item(item_id):
     return jsonify({"data": item}), 200
 
 
-@app.route("/api/v1/items/<item_id>", methods=["DELETE"])
+@api_bp.route("/api/v1/items/<item_id>", methods=["DELETE"])
 def deactivate_item(item_id):
     owner_id = get_current_user()
     if owner_id is None:
@@ -333,7 +278,7 @@ def deactivate_item(item_id):
 # Create a rental request
 # ==================================================
 
-@app.route("/api/v1/rental-requests", methods=["POST"])
+@api_bp.route("/api/v1/rental-requests", methods=["POST"])
 def create_rental_request():
     renter_id = get_current_user()
 
@@ -471,7 +416,7 @@ def create_rental_request():
 # Owner approves or rejects a request
 # ==================================================
 
-@app.route("/api/v1/rental-requests/<request_id>", methods=["PATCH"])
+@api_bp.route("/api/v1/rental-requests/<request_id>", methods=["PATCH"])
 def decide_rental_request(request_id):
     owner_id = get_current_user()
 
@@ -591,7 +536,7 @@ def decide_rental_request(request_id):
 # Get rental details
 # ==================================================
 
-@app.route("/api/v1/rentals/<rental_id>", methods=["GET"])
+@api_bp.route("/api/v1/rentals/<rental_id>", methods=["GET"])
 def get_rental(rental_id):
     user_id = get_current_user()
 
@@ -626,13 +571,3 @@ def get_rental(rental_id):
     }), 200
 
 
-# ==================================================
-# 9. RUN SERVER
-# ==================================================
-
-if __name__ == "__main__":
-    app.run(
-        host="0.0.0.0",
-        port=5000,
-        debug=True
-    )
