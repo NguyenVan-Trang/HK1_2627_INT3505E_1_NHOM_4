@@ -2,3 +2,4 @@ Flask
 flask-cors
 Flask-Migrate
 Flask-SQLAlchemy
+Flask-JWT-Extended

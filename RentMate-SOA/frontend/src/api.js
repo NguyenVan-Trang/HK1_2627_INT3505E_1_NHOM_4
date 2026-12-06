@@ -1,0 +1,106 @@
+const BASE = "/api/v1";
+
+export class ApiError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function request(path, { method = "GET", body, token } = {}) {
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let response;
+  try {
+    response = await fetch(`${BASE}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", "Không kết nối được tới máy chủ");
+  }
+
+  if (response.status === 204) return null;
+
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    const message = payload?.message || payload?.msg || "Yêu cầu không thành công";
+    const code = payload?.code || "ERROR";
+    throw new ApiError(response.status, code, message);
+  }
+
+  return payload;
+}
+
+export const api = {
+  register: (data) => request("/auth/register", { method: "POST", body: data }),
+  login: (data) => request("/auth/login", { method: "POST", body: data }),
+  listItems: (query) => request(`/items?${new URLSearchParams(query)}`),
+  getItem: (id) => request(`/items/${id}`),
+  createItem: (data, token) =>
+    request("/items", { method: "POST", body: data, token }),
+  updateItem: (id, data, token) =>
+    request(`/items/${id}`, { method: "PATCH", body: data, token }),
+  deactivateItem: (id, token) =>
+    request(`/items/${id}`, { method: "DELETE", token }),
+  createRequest: (data, token) =>
+    request("/rental-requests", { method: "POST", body: data, token }),
+  decideRequest: (id, decision, token) =>
+    request(`/rental-requests/${id}`, {
+      method: "PATCH",
+      body: { decision },
+      token,
+    }),
+  getRental: (id, token) => request(`/rentals/${id}`, { token }),
+};
+
+export const CATEGORIES = [
+  "Cameras",
+  "Laptops",
+  "Vehicles",
+  "Drones",
+  "Projectors",
+  "Camping Equipment",
+  "Tools",
+  "Musical Instruments",
+  "Gaming Equipment",
+  "Sports Equipment",
+];
+
+export function formatPrice(value) {
+  return `${new Intl.NumberFormat("vi-VN").format(value)} ₫`;
+}
+
+const ERROR_MESSAGES = {
+  INVALID_CREDENTIALS: "Email hoặc mật khẩu không đúng",
+  EMAIL_ALREADY_EXISTS: "Email này đã được đăng ký",
+  ITEM_NOT_FOUND: "Không tìm thấy món đồ hoặc món đồ đã ngừng đăng",
+  INVALID_ITEM_ID: "Mã món đồ không hợp lệ",
+  INVALID_RENTAL: "Bạn không thể thuê món đồ của chính mình",
+  INVALID_DATE: "Ngày phải có dạng năm-tháng-ngày",
+  INVALID_DATE_RANGE: "Ngày thuê phải từ hôm nay trở đi và ngày kết thúc phải sau ngày bắt đầu",
+  RENTAL_PERIOD_UNAVAILABLE: "Món đồ đã có người thuê trong khoảng ngày này",
+  RENTAL_PERIOD_CONFLICT: "Khoảng ngày này trùng với một giao dịch thuê khác",
+  RENTAL_REQUEST_CONFLICT: "Bạn đã có một yêu cầu đang chờ duyệt trùng khoảng ngày này",
+  REQUEST_NOT_FOUND: "Không tìm thấy yêu cầu thuê",
+  REQUEST_ALREADY_PROCESSED: "Yêu cầu này đã được xử lý",
+  RENTAL_NOT_FOUND: "Không tìm thấy giao dịch thuê",
+  INVALID_DECISION: "Quyết định không hợp lệ",
+  FORBIDDEN: "Bạn không có quyền thực hiện thao tác này",
+};
+
+export function errorText(error) {
+  if (error.status === 401) return "Phiên đăng nhập đã hết hạn hoặc chưa đăng nhập";
+  if (error.status === 403 && !ERROR_MESSAGES[error.code]) return ERROR_MESSAGES.FORBIDDEN;
+  return ERROR_MESSAGES[error.code] || error.message;
+}
