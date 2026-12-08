@@ -3,3 +3,16 @@ instance/*.db
 backend/instance/*.sqlite3
 __pycache__/
 *.py[cod]
+
+# Test and coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Python virtual environments
+.venv/
+venv/
+
+# Environment variables
+.env

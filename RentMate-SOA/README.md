@@ -1,351 +1,366 @@
-# RentMate — Peer-to-Peer Rental Platform
 
-**RentMate** là nền tảng cho thuê đồ dùng giữa các cá nhân (*Peer-to-Peer Rental Platform*), cho phép người dùng đăng tải đồ dùng chưa có nhu cầu sử dụng, tìm kiếm và gửi yêu cầu thuê đồ từ những người dùng khác.
+# RentMate – Nền tảng cho thuê peer-to-peer
 
-Dự án được thực hiện trong khuôn khổ học phần **Service-Oriented Architecture (SOA)**.
+RentMate là nền tảng cho thuê tài sản theo mô hình ngang hàng (Peer-to-Peer Rental Marketplace), cho phép người dùng đăng tài sản cần cho thuê, tìm kiếm tài sản, gửi yêu cầu thuê và quản lý các giao dịch cho thuê.
 
----
+Dự án được phát triển trong khuôn khổ học phần Kiến trúc hướng dịch vụ (Service-Oriented Architecture – SOA).
 
-## 1. Project Overview
+## 1. Tổng quan dự án
 
-### 1.1. Problem Statement
+RentMate cung cấp nền tảng kết nối người cho thuê và người thuê tài sản.
 
-Hiện nay, nhiều cá nhân sở hữu những đồ dùng chỉ sử dụng trong một khoảng thời gian ngắn. Trong khi đó, những người khác có nhu cầu sử dụng các đồ dùng này nhưng không nhất thiết phải mua mới.
-
-RentMate hướng đến giải quyết vấn đề trên bằng cách xây dựng một nền tảng kết nối người có đồ dùng với người có nhu cầu thuê.
-
-### 1.2. Main Objectives
-
-- Cho phép người dùng đăng tải và quản lý đồ dùng cho thuê.
-- Hỗ trợ tìm kiếm và lọc đồ dùng theo danh mục.
-- Cho phép người dùng gửi yêu cầu thuê đồ.
-- Hỗ trợ Owner chấp nhận hoặc từ chối yêu cầu thuê.
-- Quản lý thông tin giao dịch thuê.
-- Cho phép đánh giá sau khi giao dịch hoàn thành.
-
-### 1.3. User Roles
-
-| Đối tượng | Vai trò |
-|---|---|
-| Renter | Tìm kiếm đồ dùng và gửi yêu cầu thuê |
-| Owner | Đăng tải đồ dùng và xử lý yêu cầu thuê |
-| Admin | Quản trị và kiểm soát hệ thống |
-
-Một tài khoản người dùng thông thường có thể vừa là Renter vừa là Owner.
-
----
-
-## 2. MVP Scope
-
-### 2.1. In Scope
-
-Các chức năng chính thuộc phạm vi MVP:
+Các chức năng chính:
 
 - Đăng ký và đăng nhập tài khoản.
-- Xác thực người dùng bằng JWT.
-- Đăng tải, cập nhật và ngừng đăng đồ dùng.
-- Tìm kiếm, lọc và xem chi tiết đồ dùng.
-- Tạo yêu cầu thuê đồ.
-- Owner chấp nhận hoặc từ chối yêu cầu thuê.
-- Xem danh sách và chi tiết giao dịch thuê.
-- Gửi đánh giá sau khi giao dịch hoàn thành.
-- Kiểm tra quyền truy cập và dữ liệu đầu vào.
+- Xác thực và phân quyền người dùng bằng JWT.
+- Đăng tin tài sản cho thuê.
+- Tìm kiếm, lọc và phân trang danh sách tài sản.
+- Xem chi tiết, cập nhật và ngừng cung cấp tài sản.
+- Tạo yêu cầu thuê tài sản.
+- Người sở hữu tài sản có thể chấp nhận hoặc từ chối yêu cầu thuê.
+- Xem thông tin chi tiết giao dịch thuê.
+- Kiểm soát quyền truy cập đối với các tài nguyên được bảo vệ.
+- Cung cấp tài liệu API theo chuẩn OpenAPI.
 
-### 2.2. Out of Scope
+## 2. Công nghệ sử dụng
 
-Các chức năng chưa triển khai trong MVP:
+### Backend
 
-- Thanh toán trực tuyến.
-- Chat thời gian thực.
-- Theo dõi quá trình giao nhận.
-- Xác minh danh tính người dùng.
-- Gợi ý đồ dùng bằng AI.
-- Xử lý tranh chấp và bảo hiểm.
-- Thông báo thời gian thực.
+- Python 3
+- Flask
+- Flask-SQLAlchemy
+- Flask-Migrate
+- Flask-JWT-Extended
+- SQLite
 
----
+### Frontend
 
-## 3. Technology Stack
+- React
+- JavaScript
+- Node.js và npm
 
-| Thành phần | Công nghệ |
-|---|---|
-| Programming Language | Python |
-| Backend Framework | Flask |
-| API Architecture | REST API |
-| Authentication | JWT |
-| ORM | SQLAlchemy |
-| Database | SQLite |
-| API Specification | OpenAPI 3.0.3 |
-| API Documentation | Swagger UI |
-| API Testing | Postman |
-| Version Control | Git / GitHub |
+### Kiểm thử và tài liệu API
 
----
+- pytest
+- pytest-cov
+- Postman
+- OpenAPI 3.0.3
 
-## 4. System Architecture
+### Công cụ phát triển
 
-RentMate sử dụng mô hình **Modular Monolith kết hợp Layered Architecture**.
+- Git và GitHub
+- Visual Studio Code
 
-Backend được tổ chức thành các module nghiệp vụ và các tầng xử lý riêng biệt:
-
-- **API / Controller Layer:** Tiếp nhận và xử lý HTTP Request.
-- **Authentication & Authorization:** Xác thực JWT và kiểm soát quyền truy cập.
-- **Service Layer:** Xử lý logic nghiệp vụ.
-- **Repository Layer:** Truy vấn và thao tác dữ liệu.
-- **Database Layer:** Lưu trữ dữ liệu bằng SQLite.
-
-### Architecture Diagram
-
-Xem chi tiết tại: `RentMate_Architecture.md`.
-
----
-
-## 5. Resource Model & Database Design
-
-Hệ thống sử dụng các tài nguyên chính:
-
-| Resource | Mô tả |
-|---|---|
-| User | Thông tin tài khoản |
-| Item | Đồ dùng được đăng cho thuê |
-| Rental Request | Yêu cầu thuê đồ |
-| Rental | Giao dịch thuê |
-| Review | Đánh giá sau giao dịch |
-
-### Main Relationships
-
-- Một User có thể sở hữu nhiều Item.
-- Một User có thể tạo nhiều Rental Request.
-- Một Item có thể nhận nhiều Rental Request.
-- Một Rental Request có thể tạo tối đa một Rental.
-- Một Rental có thể có nhiều Review.
-
-### ERD Diagram
-
-Xem chi tiết tại: `RentMate_ERD.md`.
-
-### Resource Model
-
-Xem chi tiết tại: `RentMate_Resource_Model.md`.
-
----
-
-## 6. API Design
-
-### 6.1. API Base URL
+## 3. Cấu trúc dự án
 
 ```text
-http://localhost:5000/api/v1
-```
-
-### 6.2. API Endpoints
-
-API Contract mục tiêu của MVP gồm 12 endpoint:
-
-| Module | Method | Endpoint | Description |
-|---|---|---|---|
-| Authentication | POST | `/auth/register` | Register account |
-| Authentication | POST | `/auth/login` | Login |
-| Items | GET | `/items` | List/search/filter items with pagination and sorting |
-| Items | GET | `/items/{itemId}` | Get item details |
-| Items | POST | `/items` | Create item |
-| Items | PATCH | `/items/{itemId}` | Update item |
-| Items | DELETE | `/items/{itemId}` | Deactivate item |
-| Rental Requests | POST | `/rental-requests` | Create rental request |
-| Rental Requests | PATCH | `/rental-requests/{requestId}` | Approve or reject request |
-| Rentals | GET | `/rentals` | List user rentals |
-| Rentals | GET | `/rentals/{rentalId}` | Get rental details |
-| Reviews | POST | `/rentals/{rentalId}/reviews` | Submit review |
-
-### 6.3. API Conventions
-
-- API sử dụng JSON cho Request và Response.
-- Endpoint sử dụng tiền tố `/api/v1`.
-- ID sử dụng UUID.
-- Tên thuộc tính JSON sử dụng `camelCase`.
-- Authentication sử dụng JWT Bearer Token.
-- Response thành công sử dụng trường `data`.
-- Error Response sử dụng cấu trúc `error` gồm `code` và `message`.
-
-### 6.4. OpenAPI Specification
-
-File đặc tả API:
-
-```text
-openapi.yaml
-```
-
-OpenAPI Specification sử dụng phiên bản 3.0.3, mô tả các endpoint, Request/Response Schema, HTTP Status Code và cơ chế JWT Authentication.
-
-Có thể sử dụng Swagger UI hoặc Swagger Editor để xem và thử nghiệm API Contract.
-
----
-
-## 7. Current Implementation Status
-
-Dự án được phát triển theo từng giai đoạn. Cần phân biệt giữa API Contract đã thiết kế và các API đã được triển khai thực tế.
-
-| Thành phần | Trạng thái |
-|---|---|
-| Project Brief | Đã hoàn thành thiết kế |
-| Resource Model | Đã hoàn thành thiết kế |
-| ERD | Đã hoàn thành thiết kế |
-| Architecture Diagram | Đã hoàn thành thiết kế |
-| OpenAPI Specification | Đã xây dựng, cần tiếp tục kiểm thử |
-| Flask Backend | Đã có bản demo |
-| Item Listing API | Đã có bản demo |
-| Item Detail API | Đã có bản demo |
-| Create Rental Request API | Đã có bản demo |
-| Process Rental Request API | Đã có bản demo |
-| Get Rental Detail API | Đã có bản demo |
-| Authentication thực tế bằng JWT | Chưa hoàn thành |
-| Marketplace Database | Đã tích hợp SQLite/SQLAlchemy cho users, categories, assets và asset_images |
-| Item CRUD | Dùng SQLAlchemy `Asset` trong bảng `assets`; API resource vẫn là `items` |
-| Rental Listing API | Chưa hoàn thành |
-| Review API | Chưa hoàn thành |
-
-**Lưu ý về bản demo hiện tại:**
-
-- Item API đọc/ghi dữ liệu từ SQLite; seed gồm 8 users, 10 categories và 30 assets.
-- Rental requests và rentals hiện vẫn dùng dữ liệu in-memory, sẽ bị đặt lại khi khởi động lại server.
-- Một số API sử dụng demo token để mô phỏng người dùng.
-- JWT thực tế và persistence cho Rental/Review chưa hoàn thành.
-- Seed Data chạy thủ công bằng lệnh `seed-data`; lệnh có thể chạy lại và không ghi đè user có sẵn.
-- 12 endpoint trong OpenAPI là phạm vi API mục tiêu của MVP, không phải danh sách API đã hoàn thành triển khai.
-
----
-
-## 8. Repository Structure
-
-Cấu trúc thư mục dự kiến:
-
-```text
-RentMate/
-│
+RentMate-SOA/
 ├── backend/
 │   ├── app.py
-│   ├── migrations/
+│   ├── rentmate.sqlite3
 │   └── marketplace/
+│       ├── __init__.py
 │       ├── extensions.py
 │       ├── auth.py
+│       ├── seed_data.py
 │       ├── models/
-│       ├── modules/catalog/
-│       └── seed_data.py
-├── instance/
-│   └── rentmate.sqlite3
-│
-├── docs/
-│   ├── RentMate_Project_Brief.md
-│   ├── RentMate_Resource_Model.md
-│   ├── RentMate_ERD.md
-│   └── RentMate_Architecture.md
-│
-├── openapi.yaml
-├── README.md
-└── .gitignore
+│       │   ├── __init__.py
+│       │   ├── user.py
+│       │   ├── category.py
+│       │   ├── asset.py
+│       │   ├── asset_image.py
+│       │   ├── rental_request.py
+│       │   └── rental.py
+│       └── modules/
+│           ├── auth/
+│           │   ├── routes.py
+│           │   └── service.py
+│           └── catalog/
+│               ├── routes.py
+│               ├── service.py
+│               ├── repository.py
+│               └── validation.py
+├── frontend/
+├── migrations/
+├── api/
+│   └── openapi.yaml
+├── tests/
+│   └── test_api_smoke.py
+├── postman/
+├── requirements.txt
+├── .gitignore
+└── README.md
 ```
 
-Cấu trúc có thể được điều chỉnh khi triển khai các module Backend trong những tuần tiếp theo.
+## 4. Yêu cầu môi trường
 
----
+Trước khi cài đặt dự án, cần chuẩn bị:
 
-## 9. Team Responsibilities
+- Python 3.10 trở lên.
+- Node.js và npm.
+- Git.
 
-Dự án được thực hiện bởi nhóm 3 thành viên.
+## 5. Cài đặt dự án
 
-| Member | Main Responsibilities | Week 13 Implementation |
-|---|---|---|
-| Member 1 | API Design, Authentication & Security | Register/Login, JWT, Authentication, Authorization và Backend Integration |
-| Member 2 | Item Management & Review | Item CRUD, Filtering, Ownership Validation, Seed Items và Review nếu còn thời gian |
-| Member 3 | Rental Business Flow, Database & Testing | Rental Request, Rental, Approve/Reject, Database Relationships và E2E Testing |
+### 5.1. Tải mã nguồn
 
-Các thành viên cùng thống nhất Resource Model, ERD, OpenAPI Contract và phạm vi MVP trước khi triển khai.
+```bash
+git clone https://github.com/NguyenVan-Trang/HK1_2627_INT3505E_1_NHOM_4.git
+cd HK1_2627_INT3505E_1_NHOM_4/RentMate-SOA
+```
 
----
+### 5.2. Cài đặt Backend
 
-## 10. Development Plan
+Tạo môi trường ảo Python:
 
-| Tuần | Nội dung công việc | Kết quả mong đợi |
-|---|---|---|
-| Week 12 | Requirement Analysis & API Design | Project Brief, Resource Model, ERD, Architecture Diagram, OpenAPI |
-| Week 13 | Core Backend Implementation | Các module chính và tích hợp Database |
-| Week 14 | API Integration & Testing | Hoàn thiện luồng nghiệp vụ, kiểm thử API |
-| Week 15 | Finalization & Presentation | Hoàn thiện sản phẩm, tài liệu và demo |
+```powershell
+python -m venv .venv
+```
 
-### Main Risks & Mitigation
+Kích hoạt môi trường ảo trên Windows PowerShell:
 
-| Rủi ro | Giải pháp |
-|---|---|
-| Không thống nhất API giữa các thành viên | Sử dụng OpenAPI làm API Contract chung |
-| Xung đột khi tích hợp code | Phân chia module và quản lý Git Branch |
-| Sai lệch dữ liệu giữa các module | Thống nhất Resource Model và ERD |
-| Lỗi phân quyền | Kiểm thử các trường hợp truy cập trái phép |
-| Không đủ thời gian triển khai | Ưu tiên các luồng nghiệp vụ cốt lõi của MVP |
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
 
----
-
-## 11. Getting Started
-
-### Prerequisites
-
-- Python 3.x
-- pip
-- Git
-
-### Run Backend
-
-Chạy các lệnh sau từ thư mục `RentMate-SOA`:
-
-Cài dependency:
+Cài đặt các thư viện cần thiết:
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-Áp dụng migration và tạo dữ liệu mẫu (seed không tự chạy khi khởi động):
+### 5.3. Cấu hình cơ sở dữ liệu
 
-```powershell
-python -m flask --app backend.app:app db upgrade
-python -m flask --app backend.app:app seed-data
+Backend sử dụng SQLite làm hệ quản trị cơ sở dữ liệu mặc định.
+
+Đường dẫn cơ sở dữ liệu mặc định:
+
+```text
+backend/rentmate.sqlite3
 ```
 
-Khởi chạy backend:
+Có thể thay đổi kết nối cơ sở dữ liệu thông qua biến môi trường `DATABASE_URL`.
+
+Ví dụ trên Windows PowerShell:
 
 ```powershell
-python -m backend.app
+$env:DATABASE_URL = "sqlite:///rentmate.sqlite3"
 ```
 
-Backend chạy tại `http://localhost:5000`. Kiểm tra health:
+Khởi tạo hoặc cập nhật cấu trúc cơ sở dữ liệu bằng Flask-Migrate:
 
 ```powershell
-Invoke-RestMethod -Uri "http://localhost:5000/health" -Method Get
+python -m flask --app backend.app:create_app db upgrade
 ```
 
-Có thể đặt `DATABASE_URL` để sử dụng database khác; mặc định SQLite nằm tại `instance/rentmate.sqlite3`.
+### 5.4. Khởi tạo dữ liệu mẫu
 
-Seed users dùng chung mật khẩu demo `RentMate-Demo-2026!` (được lưu dưới dạng hash). API hiện vẫn xác thực bằng demo Bearer token; đây chưa phải luồng đăng nhập production.
+Chạy lệnh sau để khởi tạo danh mục và dữ liệu mẫu phục vụ phát triển, kiểm thử:
 
----
+```powershell
+python -m flask --app backend.app:create_app seed-data
+```
 
-## 12. Project Deliverables
+## 6. Khởi chạy ứng dụng
 
-Các tài liệu chính của giai đoạn Design Review:
+### 6.1. Khởi chạy Backend
 
-| File | Nội dung |
-|---|---|
-| `README.md` | Giới thiệu dự án và hướng dẫn |
-| `RentMate_Project_Brief.md` | Tổng quan bài toán và phạm vi MVP |
-| `RentMate_Resource_Model.md` | Mô hình tài nguyên |
-| `RentMate_ERD.md` | Sơ đồ cơ sở dữ liệu |
-| `RentMate_Architecture.md` | Sơ đồ kiến trúc |
-| `openapi.yaml` | API Contract |
+Tại thư mục gốc của dự án, chạy:
 
----
+```powershell
+python -m flask --app backend.app:create_app run --host 127.0.0.1 --port 5000
+```
 
-## 13. Conclusion
+Backend sẽ hoạt động tại địa chỉ:
 
-RentMate hướng đến xây dựng một nền tảng cho thuê đồ dùng giữa các cá nhân với các chức năng cốt lõi như quản lý đồ dùng, yêu cầu thuê, giao dịch và đánh giá.
+```text
+http://localhost:5000
+```
 
-Trong giai đoạn Design Review, nhóm đã xác định bài toán, đối tượng sử dụng, phạm vi MVP, Resource Model, ERD, Architecture và API Contract.
+Kiểm tra trạng thái hoạt động của Backend:
 
-Các tài liệu thiết kế này sẽ là cơ sở để nhóm triển khai, tích hợp và kiểm thử hệ thống trong các tuần tiếp theo.
+```text
+GET http://localhost:5000/health
+```
+
+Địa chỉ gốc của các API:
+
+```text
+http://localhost:5000/api/v1
+```
+
+### 6.2. Khởi chạy Frontend
+
+Mở một cửa sổ terminal khác:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Sau khi khởi chạy thành công, truy cập địa chỉ được hiển thị trong terminal.
+
+## 7. Danh sách API
+
+Các API nghiệp vụ sử dụng tiền tố `/api/v1`.
+
+| Phân hệ | Phương thức | Endpoint | Chức năng |
+|---|---|---|---|
+| Xác thực | POST | `/auth/register` | Đăng ký tài khoản |
+| Xác thực | POST | `/auth/login` | Đăng nhập và nhận JWT |
+| Tài sản | GET | `/items` | Lấy danh sách tài sản |
+| Tài sản | GET | `/items/{itemId}` | Xem chi tiết tài sản |
+| Tài sản | POST | `/items` | Tạo tài sản mới |
+| Tài sản | PATCH | `/items/{itemId}` | Cập nhật tài sản |
+| Tài sản | DELETE | `/items/{itemId}` | Ngừng cung cấp tài sản |
+| Yêu cầu thuê | POST | `/rental-requests` | Tạo yêu cầu thuê |
+| Yêu cầu thuê | PATCH | `/rental-requests/{requestId}` | Chấp nhận hoặc từ chối yêu cầu |
+| Giao dịch thuê | GET | `/rentals/{rentalId}` | Xem chi tiết giao dịch thuê |
+
+### 7.1. Xác thực
+
+Các API yêu cầu đăng nhập cần được cung cấp JWT Access Token trong HTTP Header:
+
+```http
+Authorization: Bearer <access_token>
+```
+
+Access Token được trả về sau khi người dùng đăng nhập thành công.
+
+### 7.2. Phân quyền
+
+Hệ thống thực hiện kiểm soát quyền truy cập đối với các thao tác:
+
+- Chỉ người dùng đã xác thực mới được thực hiện các thao tác yêu cầu JWT.
+- Chỉ chủ sở hữu tài sản mới được cập nhật hoặc ngừng cung cấp tài sản của mình.
+- Chỉ chủ sở hữu tài sản mới được chấp nhận hoặc từ chối yêu cầu thuê.
+- Chỉ người thuê hoặc chủ sở hữu tài sản mới được xem thông tin giao dịch thuê tương ứng.
+
+## 8. Tài liệu API
+
+Đặc tả API được lưu tại:
+
+```text
+api/openapi.yaml
+```
+
+Tài liệu sử dụng chuẩn OpenAPI 3.0.3, mô tả các API thuộc các phân hệ:
+
+- Xác thực và quản lý tài khoản.
+- Quản lý tài sản.
+- Quản lý yêu cầu thuê.
+- Quản lý giao dịch thuê.
+
+Có thể mở tệp YAML bằng Swagger Editor hoặc các công cụ tương thích OpenAPI để xem tài liệu và kiểm tra thiết kế API.
+
+## 9. Kiểm thử tự động
+
+Dự án sử dụng pytest để thực hiện kiểm thử API tự động.
+
+Chạy toàn bộ bộ kiểm thử tại thư mục gốc:
+
+```powershell
+python -m pytest
+```
+
+Chạy kiểm thử đồng thời đo độ bao phủ mã nguồn:
+
+```powershell
+python -m pytest --cov=backend --cov-report=term-missing --cov-report=html
+```
+
+Sau khi chạy, báo cáo độ bao phủ dạng HTML được tạo trong thư mục:
+
+```text
+htmlcov/index.html
+```
+
+Mở tệp `index.html` bằng trình duyệt để xem chi tiết độ bao phủ của từng mô-đun.
+
+### 9.1. Phạm vi kiểm thử
+
+Bộ kiểm thử tự động hiện có 26 trường hợp, tập trung vào:
+
+- Kiểm tra trạng thái hoạt động của hệ thống.
+- Đăng ký và đăng nhập tài khoản.
+- Kiểm tra xác thực JWT và phân quyền.
+- Tạo, xem, cập nhật và ngừng cung cấp tài sản.
+- Tạo yêu cầu thuê tài sản.
+- Chấp nhận và từ chối yêu cầu thuê.
+- Kiểm tra quyền truy cập thông tin giao dịch thuê.
+- Kiểm tra dữ liệu đầu vào không hợp lệ.
+- Kiểm tra các trường hợp xung đột trong quy trình thuê.
+
+### 9.2. Kết quả kiểm thử gần nhất
+
+| Chỉ số | Kết quả |
+|---|---:|
+| Tổng số kiểm thử | 26 |
+| Kiểm thử thành công | 26 |
+| Kiểm thử thất bại | 0 |
+| Độ bao phủ mã nguồn | 81% |
+
+Đây là kết quả của lần chạy kiểm thử gần nhất trong quá trình phát triển Week 14.
+
+## 10. Kiểm thử API bằng Postman
+
+Postman Collection được sử dụng để kiểm thử thủ công và trình diễn các luồng nghiệp vụ của hệ thống.
+
+Các nhóm kiểm thử chính:
+
+**1. Xác thực**
+
+- Đăng ký tài khoản Chủ sở hữu, Người thuê và Người dùng bên ngoài.
+- Đăng nhập và nhận JWT Access Token.
+
+**2. Quản lý tài sản**
+
+- Lấy danh sách tài sản.
+- Tìm kiếm và lọc tài sản.
+- Tạo tài sản mới.
+- Xem chi tiết tài sản.
+- Cập nhật thông tin tài sản.
+
+**3. Quy trình thuê tài sản**
+
+- Người thuê gửi yêu cầu thuê.
+- Chủ sở hữu chấp nhận yêu cầu thuê.
+- Người thuê xem thông tin giao dịch.
+- Kiểm tra quyền truy cập của người dùng không liên quan.
+
+Collection cũng bao gồm các trường hợp kiểm tra lỗi xác thực và phân quyền, tiêu biểu là HTTP `401 Unauthorized` và `403 Forbidden`.
+
+Địa chỉ API sử dụng trong Postman:
+
+```text
+http://localhost:5000/api/v1
+```
+
+Cần khởi chạy Backend trước khi thực hiện các request.
+
+## 11. Quy trình nghiệp vụ chính
+
+Một giao dịch thuê tài sản điển hình diễn ra như sau:
+
+1. Chủ sở hữu đăng ký hoặc đăng nhập hệ thống.
+2. Chủ sở hữu tạo thông tin tài sản cần cho thuê.
+3. Người thuê tìm kiếm và lựa chọn tài sản phù hợp.
+4. Người thuê gửi yêu cầu thuê kèm thời gian bắt đầu và kết thúc.
+5. Chủ sở hữu xem xét và chấp nhận hoặc từ chối yêu cầu.
+6. Nếu yêu cầu được chấp nhận, hệ thống tạo bản ghi giao dịch thuê.
+7. Người thuê và chủ sở hữu có thể xem thông tin giao dịch theo quyền được cấp.
+
+## 12. Một số lưu ý
+
+- Cần khởi chạy Backend trước khi gửi các yêu cầu API.
+- Các API được bảo vệ yêu cầu JWT Access Token hợp lệ.
+- Có thể sử dụng lệnh seed-data để khởi tạo dữ liệu mẫu.
+- SQLite được sử dụng làm cơ sở dữ liệu mặc định trong môi trường phát triển.
+- Không đưa tệp cơ sở dữ liệu cá nhân, môi trường ảo hoặc thông tin bí mật vào GitHub.
+
+## 13. Kho mã nguồn
+
+GitHub Repository:
+
+https://github.com/NguyenVan-Trang/HK1_2627_INT3505E_1_NHOM_4

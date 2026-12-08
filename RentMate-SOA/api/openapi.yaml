@@ -59,6 +59,19 @@ paths:
                     properties:
                       user:
                         $ref: '#/components/schemas/User'
+          examples:
+            RegistrationSuccessful:
+              summary: Account registered successfully
+              value:
+                message: Registration successful
+                data:
+                  user:
+                    userId: "550e8400-e29b-41d4-a716-446655440001"
+                    fullName: "Nguyen Van An"
+                    email: "an@example.com"
+                    phone: "0901234567"
+                    role: "USER"
+                    createdAt: "2026-12-09T01:00:00+07:00"
         '400':
           $ref: '#/components/responses/ValidationError'
         '409':
@@ -97,6 +110,21 @@ paths:
                     example: Login successful
                   data:
                     $ref: '#/components/schemas/LoginResponse'
+          examples:
+            LoginSuccessful:
+              summary: Login successful
+              value:
+                message: Login successful
+                data:
+                  user:
+                    userId: "550e8400-e29b-41d4-a716-446655440001"
+                    fullName: "Nguyen Van An"
+                    email: "an@example.com"
+                    phone: "0901234567"
+                    role: "USER"
+                    createdAt: "2026-12-09T01:00:00+07:00"
+                  accessToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example"
+                  tokenType: "Bearer"
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -175,6 +203,24 @@ paths:
                       $ref: '#/components/schemas/Item'
                   meta:
                     $ref: '#/components/schemas/Pagination'
+              examples:
+                ItemListSuccessful:
+                  summary: Items retrieved successfully
+                  value:
+                    data:
+                    - itemId: 550e8400-e29b-41d4-a716-446655440003
+                      ownerId: 550e8400-e29b-41d4-a716-446655440001
+                      name: Canon EOS Camera
+                      description: Canon camera for photography
+                      category: Electronics
+                      pricePerDay: 200000.0
+                      deposit: 1000000.0
+                      status: ACTIVE
+                      createdAt: '2026-12-09T01:00:00+07:00'
+                    meta:
+                      page: 1
+                      limit: 10
+                      total: 1
         '400':
           $ref: '#/components/responses/ValidationError'
 
@@ -208,6 +254,20 @@ paths:
                 properties:
                   data:
                     $ref: '#/components/schemas/Item'
+              examples:
+                ItemCreated:
+                  summary: Item created successfully
+                  value:
+                    data:
+                      itemId: 550e8400-e29b-41d4-a716-446655440003
+                      ownerId: 550e8400-e29b-41d4-a716-446655440001
+                      name: Canon EOS Camera
+                      description: Canon camera for photography
+                      category: Electronics
+                      pricePerDay: 200000.0
+                      deposit: 1000000.0
+                      status: ACTIVE
+                      createdAt: '2026-12-09T01:00:00+07:00'
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -239,14 +299,24 @@ paths:
                 properties:
                   data:
                     $ref: '#/components/schemas/Item'
+              examples:
+                ItemRetrieved:
+                  summary: Item retrieved successfully
+                  value:
+                    data:
+                      itemId: 550e8400-e29b-41d4-a716-446655440003
+                      ownerId: 550e8400-e29b-41d4-a716-446655440001
+                      name: Canon EOS Camera
+                      description: Canon camera for photography
+                      category: Electronics
+                      pricePerDay: 200000.0
+                      deposit: 1000000.0
+                      status: ACTIVE
+                      createdAt: '2026-12-09T01:00:00+07:00'
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
-          description: Item not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/NotFound'
 
     patch:
       tags:
@@ -275,6 +345,20 @@ paths:
                 properties:
                   data:
                     $ref: '#/components/schemas/Item'
+              examples:
+                ItemUpdated:
+                  summary: Item updated successfully
+                  value:
+                    data:
+                      itemId: 550e8400-e29b-41d4-a716-446655440003
+                      ownerId: 550e8400-e29b-41d4-a716-446655440001
+                      name: Canon EOS Camera Updated
+                      description: Canon camera for photography
+                      category: Electronics
+                      pricePerDay: 250000.0
+                      deposit: 1000000.0
+                      status: ACTIVE
+                      createdAt: '2026-12-09T01:00:00+07:00'
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -282,11 +366,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: Item not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/NotFound'
 
     delete:
       tags:
@@ -306,11 +386,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: Item not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/NotFound'
 
   # =====================================================
   # RENTAL REQUESTS
@@ -346,6 +422,18 @@ paths:
                 properties:
                   data:
                     $ref: '#/components/schemas/RentalRequest'
+              examples:
+                RentalRequestCreated:
+                  summary: Rental request created successfully
+                  value:
+                    data:
+                      requestId: 550e8400-e29b-41d4-a716-446655440004
+                      itemId: 550e8400-e29b-41d4-a716-446655440003
+                      renterId: 550e8400-e29b-41d4-a716-446655440002
+                      startDate: '2026-12-10'
+                      endDate: '2026-12-12'
+                      status: PENDING
+                      message: I need this camera for a photography trip
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -399,6 +487,41 @@ paths:
                         allOf:
                           - $ref: '#/components/schemas/Rental'
                         nullable: true
+              examples:
+                RentalRequestApproved:
+                  summary: Rental request approved
+                  value:
+                    data:
+                      request:
+                        requestId: 550e8400-e29b-41d4-a716-446655440004
+                        itemId: 550e8400-e29b-41d4-a716-446655440003
+                        renterId: 550e8400-e29b-41d4-a716-446655440002
+                        startDate: '2026-12-10'
+                        endDate: '2026-12-12'
+                        status: APPROVED
+                        message: I need this camera for a photography trip
+                      rental:
+                        rentalId: 550e8400-e29b-41d4-a716-446655440005
+                        requestId: 550e8400-e29b-41d4-a716-446655440004
+                        itemId: 550e8400-e29b-41d4-a716-446655440003
+                        renterId: 550e8400-e29b-41d4-a716-446655440002
+                        ownerId: 550e8400-e29b-41d4-a716-446655440001
+                        startDate: '2026-12-10'
+                        endDate: '2026-12-12'
+                        status: CONFIRMED
+                RentalRequestRejected:
+                  summary: Rental request rejected
+                  value:
+                    data:
+                      request:
+                        requestId: 550e8400-e29b-41d4-a716-446655440004
+                        itemId: 550e8400-e29b-41d4-a716-446655440003
+                        renterId: 550e8400-e29b-41d4-a716-446655440002
+                        startDate: '2026-12-10'
+                        endDate: '2026-12-12'
+                        status: REJECTED
+                        message: I need this camera for a photography trip
+                      rental: null
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -406,11 +529,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: Rental request not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
 
@@ -445,16 +564,25 @@ paths:
                 properties:
                   data:
                     $ref: '#/components/schemas/Rental'
+              examples:
+                RentalRetrieved:
+                  summary: Rental retrieved successfully
+                  value:
+                    data:
+                      rentalId: 550e8400-e29b-41d4-a716-446655440005
+                      requestId: 550e8400-e29b-41d4-a716-446655440004
+                      itemId: 550e8400-e29b-41d4-a716-446655440003
+                      renterId: 550e8400-e29b-41d4-a716-446655440002
+                      ownerId: 550e8400-e29b-41d4-a716-446655440001
+                      startDate: '2026-12-10'
+                      endDate: '2026-12-12'
+                      status: CONFIRMED
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: Rental not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/NotFound'
 
 # =====================================================
 # COMPONENTS
@@ -513,6 +641,10 @@ components:
 
     LoginResponse:
       type: object
+      required:
+        - user
+        - accessToken
+        - tokenType
       properties:
         user:
           $ref: '#/components/schemas/User'
@@ -525,6 +657,13 @@ components:
 
     User:
       type: object
+      required:
+        - userId
+        - fullName
+        - email
+        - phone
+        - role
+        - createdAt
       properties:
         userId:
           type: string
@@ -549,6 +688,16 @@ components:
 
     Item:
       type: object
+      required:
+        - itemId
+        - ownerId
+        - name
+        - description
+        - category
+        - pricePerDay
+        - deposit
+        - status
+        - createdAt
       properties:
         itemId:
           type: string
@@ -647,6 +796,14 @@ components:
 
     RentalRequest:
       type: object
+      required:
+        - requestId
+        - itemId
+        - renterId
+        - startDate
+        - endDate
+        - status
+        - message
       properties:
         requestId:
           type: string
@@ -689,6 +846,15 @@ components:
 
     Rental:
       type: object
+      required:
+        - rentalId
+        - requestId
+        - itemId
+        - renterId
+        - ownerId
+        - startDate
+        - endDate
+        - status
       properties:
         rentalId:
           type: string
@@ -753,6 +919,22 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            InvalidRequest:
+              summary: Invalid request body
+              value:
+                code: INVALID_REQUEST
+                message: Request body must be a JSON object
+            ValidationFailed:
+              summary: Field validation failed
+              value:
+                code: VALIDATION_ERROR
+                message: Invalid request data
+            InvalidQuery:
+              summary: Invalid query parameter
+              value:
+                code: INVALID_QUERY_PARAMETER
+                message: Invalid query parameter
 
     Unauthorized:
       description: Authentication required or token is invalid
@@ -760,6 +942,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            AuthenticationRequired:
+              summary: Authentication required
+              value:
+                code: UNAUTHORIZED
+                message: Authentication required
 
     Forbidden:
       description: User does not have permission to access this resource
@@ -767,6 +955,35 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            PermissionDenied:
+              summary: Access forbidden
+              value:
+                code: FORBIDDEN
+                message: User does not have permission
+
+    NotFound:
+      description: Requested resource was not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            ItemNotFound:
+              summary: Item not found
+              value:
+                code: ITEM_NOT_FOUND
+                message: Item not found
+            RentalRequestNotFound:
+              summary: Rental request not found
+              value:
+                code: REQUEST_NOT_FOUND
+                message: Rental request not found
+            RentalNotFound:
+              summary: Rental not found
+              value:
+                code: RENTAL_NOT_FOUND
+                message: Rental not found
 
     Conflict:
       description: Business rule or resource conflict
@@ -774,3 +991,14 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            RentalPeriodUnavailable:
+              summary: Rental period unavailable
+              value:
+                code: RENTAL_PERIOD_UNAVAILABLE
+                message: Requested rental period is unavailable
+            RequestAlreadyProcessed:
+              summary: Rental request already processed
+              value:
+                code: REQUEST_ALREADY_PROCESSED
+                message: Rental request has already been processed
