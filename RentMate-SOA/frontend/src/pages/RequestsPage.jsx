@@ -2,21 +2,9 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api, errorText } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import MyRentals from "../components/MyRentals.jsx";
+import Status, { STATUS_LABEL } from "../components/Status.jsx";
 import { loadRequests, updateRequestStatus } from "../requestStore.js";
-
-const STATUS_LABEL = {
-  PENDING: "Chờ duyệt",
-  APPROVED: "Đã duyệt",
-  REJECTED: "Bị từ chối",
-  CONFIRMED: "Đã xác nhận",
-  ACTIVE: "Đang thuê",
-  COMPLETED: "Hoàn tất",
-  CANCELLED: "Đã hủy",
-};
-
-function Status({ value }) {
-  return <span className={`status status-${value.toLowerCase()}`}>{STATUS_LABEL[value] || value}</span>;
-}
 
 function copy(text) {
   navigator.clipboard?.writeText(text);
@@ -32,6 +20,7 @@ export default function RequestsPage() {
   const [decision, setDecision] = useState(null);
   const [decideError, setDecideError] = useState("");
   const [deciding, setDeciding] = useState(false);
+  const [decidedCount, setDecidedCount] = useState(0);
 
   const [rentalId, setRentalId] = useState("");
   const [rental, setRental] = useState(null);
@@ -44,6 +33,7 @@ export default function RequestsPage() {
     try {
       const result = await api.decideRequest(requestId.trim(), value, token);
       setDecision(result.data);
+      setDecidedCount((n) => n + 1);
       updateRequestStatus(
         result.data.request.requestId,
         result.data.request.status,
@@ -79,6 +69,8 @@ export default function RequestsPage() {
           Đã gửi yêu cầu thuê. Gửi mã yêu cầu bên dưới cho chủ đồ để họ duyệt.
         </div>
       )}
+
+      <MyRentals user={user} token={token} refreshKey={decidedCount} />
 
       <section className="panel">
         <h2>Yêu cầu tôi đã gửi</h2>

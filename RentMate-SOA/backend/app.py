@@ -83,7 +83,9 @@ def create_app(test_config=None):
             "Seed complete: "
             f"{counts['users_created']} users, "
             f"{counts['categories_created']} categories, "
-            f"{counts['assets_created']} assets created."
+            f"{counts['assets_created']} assets, "
+            f"{counts['rentals_created']} rentals, "
+            f"{counts['reviews_created']} reviews created."
         )
 
     return flask_app

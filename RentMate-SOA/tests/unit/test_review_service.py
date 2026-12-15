@@ -7,11 +7,16 @@ from backend.app import create_app
 from backend.marketplace.extensions import db
 from backend.marketplace.models import Rental, RentalRequest, Review, User
 from backend.marketplace.modules.catalog.service import create_asset
-from backend.marketplace.modules.rental.service import update_rental_status
+from backend.marketplace.modules.rental.service import (
+    list_rentals,
+    update_rental_status,
+)
 from backend.marketplace.modules.review.service import (
     create_review,
     list_item_reviews,
+    list_user_reviews,
 )
+from backend.marketplace.seed_data import seed_marketplace
 
 
 @pytest.fixture()
@@ -415,3 +420,108 @@ def test_complete_rental_not_found(app, users):
 
         assert status == 404
         assert result["code"] == "RENTAL_NOT_FOUND"
+
+
+# --- list_user_reviews (reviews received by an owner) --------------------
+
+
+def test_list_user_reviews_only_returns_owner_reviews(
+    app, users, completed_rental
+):
+    with app.app_context():
+        create_review(users["renter_id"], completed_rental, item_review())
+        create_review(
+            users["renter_id"],
+            completed_rental,
+            {"reviewType": "OWNER", "rating": 4},
+        )
+
+        result, status = list_user_reviews(users["owner_id"], 1, 10)
+
+        assert status == 200
+        assert result["meta"]["total"] == 1
+        assert result["meta"]["averageRating"] == 4.0
+        assert result["data"][0]["reviewType"] == "OWNER"
+
+
+def test_list_user_reviews_user_not_found(app, users):
+    with app.app_context():
+        result, status = list_user_reviews("missing", 1, 10)
+
+        assert status == 404
+        assert result["code"] == "USER_NOT_FOUND"
+
+
+# --- list_rentals --------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "who, role, expected",
+    [
+        ("renter_id", None, 1),
+        ("renter_id", "renter", 1),
+        ("renter_id", "owner", 0),
+        ("owner_id", None, 1),
+        ("owner_id", "owner", 1),
+        ("owner_id", "renter", 0),
+        ("other_user_id", None, 0),
+    ],
+)
+def test_list_rentals_only_returns_own_rentals(
+    app, users, completed_rental, who, role, expected
+):
+    with app.app_context():
+        result, status = list_rentals(users[who], role, 1, 10)
+
+        assert status == 200
+        assert result["meta"]["total"] == expected
+        assert len(result["data"]) == expected
+
+
+def test_list_rentals_reports_types_reviewed_by_caller(
+    app, users, completed_rental
+):
+    with app.app_context():
+        create_review(users["renter_id"], completed_rental, item_review())
+
+        renter_view, _ = list_rentals(users["renter_id"], None, 1, 10)
+        owner_view, _ = list_rentals(users["owner_id"], None, 1, 10)
+
+        assert renter_view["data"][0]["itemName"] == "Canon Camera"
+        assert renter_view["data"][0]["reviewedTypes"] == ["ITEM"]
+        assert owner_view["data"][0]["reviewedTypes"] == []
+
+
+def test_list_rentals_pagination(app, users, sample_item):
+    with app.app_context():
+        for _ in range(3):
+            _make_rental(
+                sample_item, users["renter_id"], users["owner_id"], "COMPLETED"
+            )
+
+        result, _ = list_rentals(users["renter_id"], None, 2, 2)
+
+        assert len(result["data"]) == 1
+        assert result["meta"]["total"] == 3
+
+
+def test_list_rentals_rejects_unknown_role(app, users):
+    with app.app_context():
+        result, status = list_rentals(users["renter_id"], "admin", 1, 10)
+
+        assert status == 400
+        assert result["code"] == "INVALID_QUERY_PARAMETER"
+
+
+# --- seed data -----------------------------------------------------------
+
+
+def test_seed_creates_rentals_and_reviews_once(app):
+    with app.app_context():
+        first = seed_marketplace()
+        second = seed_marketplace()
+
+        assert first["rentals_created"] == 5
+        assert first["reviews_created"] == 4
+        assert second["rentals_created"] == 0
+        assert second["reviews_created"] == 0

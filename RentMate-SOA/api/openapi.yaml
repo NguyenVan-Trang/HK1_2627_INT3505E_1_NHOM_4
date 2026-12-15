@@ -61,19 +61,19 @@ paths:
                     properties:
                       user:
                         $ref: '#/components/schemas/User'
-          examples:
-            RegistrationSuccessful:
-              summary: Account registered successfully
-              value:
-                message: Registration successful
-                data:
-                  user:
-                    userId: "550e8400-e29b-41d4-a716-446655440001"
-                    fullName: "Nguyen Van An"
-                    email: "an@example.com"
-                    phone: "0901234567"
-                    role: "USER"
-                    createdAt: "2026-12-09T01:00:00+07:00"
+              examples:
+                RegistrationSuccessful:
+                  summary: Account registered successfully
+                  value:
+                    message: Registration successful
+                    data:
+                      user:
+                        userId: "550e8400-e29b-41d4-a716-446655440001"
+                        fullName: "Nguyen Van An"
+                        email: "an@example.com"
+                        phone: "0901234567"
+                        role: "USER"
+                        createdAt: "2026-12-09T01:00:00+07:00"
         '400':
           $ref: '#/components/responses/ValidationError'
         '409':
@@ -112,21 +112,21 @@ paths:
                     example: Login successful
                   data:
                     $ref: '#/components/schemas/LoginResponse'
-          examples:
-            LoginSuccessful:
-              summary: Login successful
-              value:
-                message: Login successful
-                data:
-                  user:
-                    userId: "550e8400-e29b-41d4-a716-446655440001"
-                    fullName: "Nguyen Van An"
-                    email: "an@example.com"
-                    phone: "0901234567"
-                    role: "USER"
-                    createdAt: "2026-12-09T01:00:00+07:00"
-                  accessToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example"
-                  tokenType: "Bearer"
+              examples:
+                LoginSuccessful:
+                  summary: Login successful
+                  value:
+                    message: Login successful
+                    data:
+                      user:
+                        userId: "550e8400-e29b-41d4-a716-446655440001"
+                        fullName: "Nguyen Van An"
+                        email: "an@example.com"
+                        phone: "0901234567"
+                        role: "USER"
+                        createdAt: "2026-12-09T01:00:00+07:00"
+                      accessToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example"
+                      tokenType: "Bearer"
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -539,6 +539,79 @@ paths:
   # RENTALS
   # =====================================================
 
+  /rentals:
+    get:
+      tags:
+        - Rentals
+      summary: List the caller's rentals
+      description: |
+        Returns only rentals in which the caller is the renter or the owner,
+        newest first. reviewedTypes lists the review types the caller has
+        already submitted for each rental.
+      operationId: listRentals
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: role
+          in: query
+          description: Restrict to rentals where the caller has this role
+          schema:
+            type: string
+            enum:
+              - renter
+              - owner
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: Rentals retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RentalSummary'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+              examples:
+                MyRentals:
+                  summary: One completed rental, item already reviewed
+                  value:
+                    data:
+                      - rentalId: 550e8400-e29b-41d4-a716-446655440005
+                        requestId: 550e8400-e29b-41d4-a716-446655440004
+                        itemId: 550e8400-e29b-41d4-a716-446655440003
+                        itemName: Canon EOS R50
+                        renterId: 550e8400-e29b-41d4-a716-446655440002
+                        ownerId: 550e8400-e29b-41d4-a716-446655440001
+                        startDate: '2026-12-10'
+                        endDate: '2026-12-12'
+                        status: COMPLETED
+                        reviewedTypes:
+                          - ITEM
+                    meta:
+                      page: 1
+                      limit: 10
+                      total: 1
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /rentals/{rentalId}:
     get:
       tags:
@@ -859,6 +932,86 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /users/{userId}/reviews:
+    get:
+      tags:
+        - Reviews
+      summary: List reviews received by an owner
+      description: |
+        Public endpoint. Returns OWNER reviews received by the user, newest
+        first, with the total count and the average rating.
+      operationId: listUserReviews
+      security: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: User UUID
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: Reviews retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Review'
+                  meta:
+                    $ref: '#/components/schemas/ReviewPagination'
+              examples:
+                OwnerReviews:
+                  summary: One review received by the owner
+                  value:
+                    data:
+                      - reviewId: 550e8400-e29b-41d4-a716-446655440007
+                        rentalId: 550e8400-e29b-41d4-a716-446655440005
+                        reviewerId: 550e8400-e29b-41d4-a716-446655440002
+                        reviewerName: Nguyen Van B
+                        reviewType: OWNER
+                        targetItemId: null
+                        targetUserId: 550e8400-e29b-41d4-a716-446655440001
+                        rating: 4
+                        comment: Friendly and on time.
+                        createdAt: '2026-12-15T10:05:00+00:00'
+                    meta:
+                      page: 1
+                      limit: 10
+                      total: 1
+                      averageRating: 4.0
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                UserNotFound:
+                  summary: User not found
+                  value:
+                    code: USER_NOT_FOUND
+                    message: User not found
+
 # =====================================================
 # COMPONENTS
 # =====================================================
@@ -1163,6 +1316,25 @@ components:
     # -------------------------
     # REVIEWS
     # -------------------------
+
+    RentalSummary:
+      allOf:
+        - $ref: '#/components/schemas/Rental'
+        - type: object
+          required:
+            - itemName
+            - reviewedTypes
+          properties:
+            itemName:
+              type: string
+            reviewedTypes:
+              type: array
+              description: Review types already submitted by the caller
+              items:
+                type: string
+                enum:
+                  - ITEM
+                  - OWNER
 
     RentalStatusUpdate:
       type: object

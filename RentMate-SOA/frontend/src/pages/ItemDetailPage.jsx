@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, errorText, formatPrice } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import { ItemReviews, OwnerRating } from "../components/Reviews.jsx";
 import { saveRequest } from "../requestStore.js";
 
 function today() {
@@ -91,27 +92,36 @@ export default function ItemDetailPage() {
 
   return (
     <div className="detail">
-      <div className="panel detail-main">
-        <Link to="/" className="back">
-          ← Danh sách
-        </Link>
-        <span className="chip">{item.category}</span>
-        <h1>{item.name}</h1>
-        <p className="detail-desc">{item.description || "Chưa có mô tả."}</p>
-        <dl className="facts">
-          <div>
-            <dt>Giá thuê</dt>
-            <dd>{formatPrice(item.pricePerDay)} / ngày</dd>
-          </div>
-          <div>
-            <dt>Tiền cọc</dt>
-            <dd>{formatPrice(item.deposit)}</dd>
-          </div>
-          <div>
-            <dt>Đăng ngày</dt>
-            <dd>{new Date(item.createdAt).toLocaleDateString("vi-VN")}</dd>
-          </div>
-        </dl>
+      <div className="stack">
+        <div className="panel detail-main">
+          <Link to="/" className="back">
+            ← Danh sách
+          </Link>
+          <span className="chip">{item.category}</span>
+          <h1>{item.name}</h1>
+          <p className="detail-desc">{item.description || "Chưa có mô tả."}</p>
+          <dl className="facts">
+            <div>
+              <dt>Giá thuê</dt>
+              <dd>{formatPrice(item.pricePerDay)} / ngày</dd>
+            </div>
+            <div>
+              <dt>Tiền cọc</dt>
+              <dd>{formatPrice(item.deposit)}</dd>
+            </div>
+            <div>
+              <dt>Đăng ngày</dt>
+              <dd>{new Date(item.createdAt).toLocaleDateString("vi-VN")}</dd>
+            </div>
+            <div>
+              <dt>Đánh giá chủ đồ</dt>
+              <dd>
+                <OwnerRating ownerId={item.ownerId} />
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <ItemReviews key={item.itemId} itemId={item.itemId} />
       </div>
 
       <aside className="panel detail-side">

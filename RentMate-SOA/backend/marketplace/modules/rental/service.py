@@ -2,10 +2,11 @@
 from datetime import date
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import joinedload
 
 from backend.marketplace.extensions import db
-from backend.marketplace.models import Asset, Rental, RentalRequest
+from backend.marketplace.models import Asset, Rental, RentalRequest, Review
 
 logger = logging.getLogger(__name__)
 
@@ -347,3 +348,73 @@ def update_rental_status(user_id, rental_id, data):
         raise
 
     return get_rental(user_id, rental_id)
+
+
+def list_rentals(user_id, role, page, limit):
+    """List rentals the user takes part in, newest first.
+
+    role: "renter", "owner", or None for both.
+    """
+    if user_id is None:
+        return error_response(
+            "UNAUTHORIZED", "Authentication required"
+        ), 401
+
+    if role not in (None, "renter", "owner"):
+        return error_response(
+            "INVALID_QUERY_PARAMETER", "role must be renter or owner"
+        ), 400
+
+    if role == "renter":
+        condition = Rental.renter_id == user_id
+    elif role == "owner":
+        condition = Rental.owner_id == user_id
+    else:
+        condition = or_(
+            Rental.renter_id == user_id, Rental.owner_id == user_id
+        )
+
+    total = db.session.scalar(
+        select(func.count(Rental.rental_id)).where(condition)
+    )
+
+    rentals = db.session.scalars(
+        select(Rental)
+        .options(joinedload(Rental.asset))
+        .where(condition)
+        .order_by(Rental.created_at.desc(), Rental.rental_id)
+        .offset((page - 1) * limit)
+        .limit(limit)
+    ).all()
+
+    # Review types the caller has already submitted, so that clients know
+    # which review actions are still available.
+    reviewed_types = {}
+    for rental_id, review_type in db.session.execute(
+        select(Review.rental_id, Review.review_type).where(
+            Review.reviewer_id == user_id,
+            Review.rental_id.in_([rental.rental_id for rental in rentals]),
+        )
+    ):
+        reviewed_types.setdefault(rental_id, []).append(review_type)
+
+    return {
+        "data": [
+            {
+                "rentalId": rental.rental_id,
+                "requestId": rental.request_id,
+                "itemId": rental.asset_id,
+                "itemName": rental.asset.name,
+                "renterId": rental.renter_id,
+                "ownerId": rental.owner_id,
+                "startDate": rental.start_date.isoformat(),
+                "endDate": rental.end_date.isoformat(),
+                "status": rental.status,
+                "reviewedTypes": sorted(
+                    reviewed_types.get(rental.rental_id, [])
+                ),
+            }
+            for rental in rentals
+        ],
+        "meta": {"page": page, "limit": limit, "total": total},
+    }, 200

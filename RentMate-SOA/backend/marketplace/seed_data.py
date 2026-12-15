@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from uuid import UUID, uuid5
 
 from sqlalchemy import func, select
@@ -11,7 +11,14 @@ from backend.marketplace.auth import (
     RENTER_ID,
 )
 from backend.marketplace.extensions import db
-from backend.marketplace.models import Asset, Category, User
+from backend.marketplace.models import (
+    Asset,
+    Category,
+    Rental,
+    RentalRequest,
+    Review,
+    User,
+)
 
 
 SEED_NAMESPACE = UUID("94ef0710-8842-47b6-8992-ae91886920b0")
@@ -75,6 +82,40 @@ ASSET_SPECS = (
 )
 
 
+# (item, renter email, start, end, status, reviews as (type, rating, comment)).
+# All periods are in the past, so they never block new rental requests.
+RENTAL_SPECS = (
+    (
+        "Canon EOS R50", "owner2@rentmate.invalid",
+        date(2026, 10, 5), date(2026, 10, 8), "COMPLETED",
+        (
+            ("ITEM", 5, "Máy đẹp, pin tốt, chụp rất nét."),
+            ("OWNER", 5, "Chủ đồ nhiệt tình, giao đúng hẹn."),
+        ),
+    ),
+    (
+        "Canon EOS R50", "owner3@rentmate.invalid",
+        date(2026, 11, 2), date(2026, 11, 4), "COMPLETED",
+        (("ITEM", 4, "Máy ổn, ống kính hơi bám bụi."),),
+    ),
+    (
+        "DJI Mini 4 Pro", "owner1@rentmate.invalid",
+        date(2026, 11, 10), date(2026, 11, 12), "COMPLETED",
+        (("ITEM", 5, "Bay ổn định, quay video đẹp."),),
+    ),
+    # Completed but not reviewed yet: the renter can review it in a demo.
+    (
+        "PlayStation 5", "owner2@rentmate.invalid",
+        date(2026, 11, 20), date(2026, 11, 22), "COMPLETED", (),
+    ),
+    # Still CONFIRMED: the owner can complete it in a demo.
+    (
+        "Canon EOS R50", "owner2@rentmate.invalid",
+        date(2026, 12, 1), date(2026, 12, 3), "CONFIRMED", (),
+    ),
+)
+
+
 def _stable_id(kind, value):
     return str(uuid5(SEED_NAMESPACE, f"{kind}:{value}"))
 
@@ -130,6 +171,77 @@ def _get_or_add_demo_users():
     return owner_ids, created
 
 
+def _add_demo_rentals():
+    rentals_created = 0
+    reviews_created = 0
+
+    for item_name, email, start, end, status, reviews in RENTAL_SPECS:
+        asset = db.session.get(Asset, _stable_id("asset", item_name.casefold()))
+        renter = db.session.scalar(
+            select(User).where(func.lower(User.email) == email)
+        )
+        key = f"{item_name.casefold()}:{email}:{start.isoformat()}"
+        rental_id = _stable_id("rental", key)
+
+        if (
+            asset is None
+            or renter is None
+            or asset.owner_id == renter.user_id
+            or db.session.get(Rental, rental_id) is not None
+        ):
+            continue
+
+        created_at = datetime.combine(
+            start - timedelta(days=3), datetime.min.time(), timezone.utc
+        )
+        request_id = _stable_id("rental-request", key)
+        db.session.add(RentalRequest(
+            request_id=request_id,
+            asset_id=asset.asset_id,
+            renter_id=renter.user_id,
+            start_date=start,
+            end_date=end,
+            status="APPROVED",
+            message="",
+            created_at=created_at,
+            updated_at=created_at,
+        ))
+        db.session.flush()
+        db.session.add(Rental(
+            rental_id=rental_id,
+            request_id=request_id,
+            asset_id=asset.asset_id,
+            renter_id=renter.user_id,
+            owner_id=asset.owner_id,
+            start_date=start,
+            end_date=end,
+            status=status,
+            created_at=created_at,
+            updated_at=created_at,
+        ))
+        db.session.flush()
+        rentals_created += 1
+
+        for review_type, rating, comment in reviews:
+            is_item = review_type == "ITEM"
+            db.session.add(Review(
+                review_id=_stable_id("review", f"{key}:{review_type}"),
+                rental_id=rental_id,
+                reviewer_id=renter.user_id,
+                target_asset_id=asset.asset_id if is_item else None,
+                target_user_id=None if is_item else asset.owner_id,
+                review_type=review_type,
+                rating=rating,
+                comment=comment,
+                created_at=datetime.combine(
+                    end + timedelta(days=1), datetime.min.time(), timezone.utc
+                ),
+            ))
+            reviews_created += 1
+
+    return rentals_created, reviews_created
+
+
 def seed_marketplace():
     with db.session.begin():
         categories, categories_created = _get_or_add_categories()
@@ -175,8 +287,13 @@ def seed_marketplace():
             db.session.add(asset)
             assets_created += 1
 
+        db.session.flush()
+        rentals_created, reviews_created = _add_demo_rentals()
+
     return {
         "users_created": users_created,
         "categories_created": categories_created,
         "assets_created": assets_created,
+        "rentals_created": rentals_created,
+        "reviews_created": reviews_created,
     }

@@ -64,6 +64,10 @@
     {
       "key": "endDate",
       "value": ""
+    },
+    {
+      "key": "ownerId",
+      "value": ""
     }
   ],
   "item": [
@@ -600,7 +604,380 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Review Workflow",
+      "item": [
+        {
+          "name": "Review Before Completion (Conflict)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{renterToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviewType\": \"ITEM\",\n  \"rating\": 5,\n  \"comment\": \"Camera in great condition.\"\n}"
+            },
+            "url": "{{baseUrl}}/rentals/{{rentalId}}/reviews"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rental is not completed: 409', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('Error code is RENTAL_NOT_COMPLETED', function () {",
+                  "    pm.expect(pm.response.json().code).to.eql('RENTAL_NOT_COMPLETED');",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
+        {
+          "name": "Complete Rental (Renter - Forbidden)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{renterToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\"\n}"
+            },
+            "url": "{{baseUrl}}/rentals/{{rentalId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Renter cannot complete: 403', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete Rental (Owner)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownerToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\"\n}"
+            },
+            "url": "{{baseUrl}}/rentals/{{rentalId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Owner completes rental: 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Rental is COMPLETED', function () {",
+                  "    pm.expect(pm.response.json().data.status).to.eql('COMPLETED');",
+                  "});",
+                  "pm.collectionVariables.set('ownerId', pm.response.json().data.ownerId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Item Review - Invalid Rating",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{renterToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviewType\": \"ITEM\",\n  \"rating\": 6\n}"
+            },
+            "url": "{{baseUrl}}/rentals/{{rentalId}}/reviews"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rating out of range: 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Error code is VALIDATION_ERROR', function () {",
+                  "    pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Item Review (Renter)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{renterToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviewType\": \"ITEM\",\n  \"rating\": 5,\n  \"comment\": \"Camera in great condition.\"\n}"
+            },
+            "url": "{{baseUrl}}/rentals/{{rentalId}}/reviews"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Item review created: 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Owner Review (Renter)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{renterToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviewType\": \"OWNER\",\n  \"rating\": 4,\n  \"comment\": \"Friendly and on time.\"\n}"
+            },
+            "url": "{{baseUrl}}/rentals/{{rentalId}}/reviews"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Owner review created: 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Duplicate Item Review (Conflict)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{renterToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviewType\": \"ITEM\",\n  \"rating\": 5,\n  \"comment\": \"Camera in great condition.\"\n}"
+            },
+            "url": "{{baseUrl}}/rentals/{{rentalId}}/reviews"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Duplicate review: 409', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('Error code is REVIEW_ALREADY_EXISTS', function () {",
+                  "    pm.expect(pm.response.json().code).to.eql('REVIEW_ALREADY_EXISTS');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Review (Outsider - Forbidden)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsiderToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviewType\": \"ITEM\",\n  \"rating\": 5,\n  \"comment\": \"Camera in great condition.\"\n}"
+            },
+            "url": "{{baseUrl}}/rentals/{{rentalId}}/reviews"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Outsider cannot review: 403', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List My Rentals (Renter)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{renterToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/rentals?role=renter&page=1&limit=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rentals listed: 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Both review types are reported', function () {",
+                  "    const rental = pm.response.json().data.find(r => r.rentalId === pm.collectionVariables.get('rentalId'));",
+                  "    pm.expect(rental.reviewedTypes).to.eql(['ITEM', 'OWNER']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Item Reviews (Public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/items/{{itemId}}/reviews?page=1&limit=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Item reviews listed: 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Average rating is 5', function () {",
+                  "    pm.expect(pm.response.json().meta.averageRating).to.eql(5);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Owner Reviews (Public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/{{ownerId}}/reviews?page=1&limit=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Owner reviews listed: 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Contains only OWNER reviews', function () {",
+                  "    pm.response.json().data.forEach(r => pm.expect(r.reviewType).to.eql('OWNER'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cleanup (run last)",
+      "item": [
         {
           "name": "Deactivate Item (Owner) - optional cleanup, run last",
           "request": {

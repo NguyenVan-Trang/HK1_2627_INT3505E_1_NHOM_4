@@ -3,9 +3,10 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload
 
 from backend.marketplace.extensions import db
-from backend.marketplace.models import Asset, Rental, Review
+from backend.marketplace.models import Asset, Rental, Review, User
 from backend.marketplace.models.review import REVIEW_TYPES
 
 logger = logging.getLogger(__name__)
@@ -158,20 +159,28 @@ def list_item_reviews(item_id, page, limit):
     if not is_valid_uuid(item_id) or db.session.get(Asset, item_id) is None:
         return error_response("ITEM_NOT_FOUND", "Item not found"), 404
 
-    base_filter = (
-        Review.target_asset_id == item_id,
-        Review.review_type == "ITEM",
-    )
+    return _list_reviews(Review.target_asset_id == item_id, page, limit)
 
+
+def list_user_reviews(user_id, page, limit):
+    """List OWNER reviews received by a user."""
+    if db.session.get(User, user_id) is None:
+        return error_response("USER_NOT_FOUND", "User not found"), 404
+
+    return _list_reviews(Review.target_user_id == user_id, page, limit)
+
+
+def _list_reviews(condition, page, limit):
     total, average = db.session.execute(
         select(func.count(Review.review_id), func.avg(Review.rating))
-        .where(*base_filter)
+        .where(condition)
     ).one()
 
     reviews = db.session.scalars(
         select(Review)
-        .where(*base_filter)
-        .order_by(Review.created_at.desc())
+        .options(joinedload(Review.reviewer))
+        .where(condition)
+        .order_by(Review.created_at.desc(), Review.review_id)
         .offset((page - 1) * limit)
         .limit(limit)
     ).all()

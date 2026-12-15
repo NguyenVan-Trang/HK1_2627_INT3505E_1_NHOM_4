@@ -20,6 +20,15 @@ def create_review(rental_id):
 
 @review_api.route("/items/<item_id>/reviews", methods=["GET"])
 def list_item_reviews(item_id):
+    return _paginated(service.list_item_reviews, item_id)
+
+
+@review_api.route("/users/<user_id>/reviews", methods=["GET"])
+def list_user_reviews(user_id):
+    return _paginated(service.list_user_reviews, user_id)
+
+
+def _paginated(list_function, target_id):
     try:
         page = int(request.args.get("page", "1"))
         limit = int(request.args.get("limit", "10"))
@@ -35,5 +44,5 @@ def list_item_reviews(item_id):
             "page must be at least 1 and limit between 1 and 100",
         )), 400
 
-    result, status = service.list_item_reviews(item_id, page, limit)
+    result, status = list_function(target_id, page, limit)
     return jsonify(result), status

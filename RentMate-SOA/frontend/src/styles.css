@@ -588,3 +588,76 @@ textarea:focus {
     margin-left: 0;
   }
 }
+
+.stars {
+  color: #b87414;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.stars-empty {
+  color: var(--line);
+}
+
+.rating-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.rating-summary strong {
+  font-size: 26px;
+}
+
+.review-comment {
+  margin: 6px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.review-pages,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.rental-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.review-form {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.star-input {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.star-input legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.star {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0 4px;
+  font-size: 30px;
+  line-height: 1.2;
+  color: var(--line);
+}
+
+.star.on {
+  color: #b87414;
+}

@@ -70,16 +70,23 @@ RentMate-SOA/
 │       │   ├── asset.py
 │       │   ├── asset_image.py
 │       │   ├── rental_request.py
-│       │   └── rental.py
+│       │   ├── rental.py
+│       │   └── review.py
 │       └── modules/
 │           ├── auth/
 │           │   ├── routes.py
 │           │   └── service.py
-│           └── catalog/
+│           ├── catalog/
+│           │   ├── routes.py
+│           │   ├── service.py
+│           │   ├── repository.py
+│           │   └── validation.py
+│           ├── rental/
+│           │   ├── routes.py
+│           │   └── service.py
+│           └── review/
 │               ├── routes.py
-│               ├── service.py
-│               ├── repository.py
-│               └── validation.py
+│               └── service.py
 ├── frontend/
 ├── migrations/
 ├── api/
@@ -216,10 +223,12 @@ Các API nghiệp vụ sử dụng tiền tố `/api/v1`.
 | Tài sản | DELETE | `/items/{itemId}` | Ngừng cung cấp tài sản |
 | Yêu cầu thuê | POST | `/rental-requests` | Tạo yêu cầu thuê |
 | Yêu cầu thuê | PATCH | `/rental-requests/{requestId}` | Chấp nhận hoặc từ chối yêu cầu |
+| Giao dịch thuê | GET | `/rentals` | Danh sách giao dịch thuê của người đang đăng nhập (lọc theo `role`) |
 | Giao dịch thuê | GET | `/rentals/{rentalId}` | Xem chi tiết giao dịch thuê |
 | Giao dịch thuê | PATCH | `/rentals/{rentalId}` | Chủ sở hữu đánh dấu giao dịch đã hoàn tất (`COMPLETED`) |
 | Đánh giá | POST | `/rentals/{rentalId}/reviews` | Người thuê đánh giá tài sản (`ITEM`) hoặc chủ sở hữu (`OWNER`) |
 | Đánh giá | GET | `/items/{itemId}/reviews` | Xem danh sách đánh giá và điểm trung bình của tài sản |
+| Đánh giá | GET | `/users/{userId}/reviews` | Xem đánh giá mà chủ sở hữu nhận được |
 
 ### 7.1. Xác thực
 
@@ -256,6 +265,7 @@ Tài liệu sử dụng chuẩn OpenAPI 3.0.3, mô tả các API thuộc các ph
 - Quản lý tài sản.
 - Quản lý yêu cầu thuê.
 - Quản lý giao dịch thuê.
+- Đánh giá sau giao dịch.
 
 Có thể mở tệp YAML bằng Swagger Editor hoặc các công cụ tương thích OpenAPI để xem tài liệu và kiểm tra thiết kế API.
 
@@ -285,7 +295,7 @@ Mở tệp `index.html` bằng trình duyệt để xem chi tiết độ bao ph�
 
 ### 9.1. Phạm vi kiểm thử
 
-Bộ kiểm thử tự động hiện có 26 trường hợp, tập trung vào:
+Bộ kiểm thử tự động hiện có 197 trường hợp, tập trung vào:
 
 - Kiểm tra trạng thái hoạt động của hệ thống.
 - Đăng ký và đăng nhập tài khoản.
@@ -296,17 +306,18 @@ Bộ kiểm thử tự động hiện có 26 trường hợp, tập trung vào:
 - Kiểm tra quyền truy cập thông tin giao dịch thuê.
 - Kiểm tra dữ liệu đầu vào không hợp lệ.
 - Kiểm tra các trường hợp xung đột trong quy trình thuê.
+- Hoàn tất giao dịch, gửi và xem đánh giá.
 
 ### 9.2. Kết quả kiểm thử gần nhất
 
 | Chỉ số | Kết quả |
 |---|---:|
-| Tổng số kiểm thử | 26 |
-| Kiểm thử thành công | 26 |
+| Tổng số kiểm thử | 197 |
+| Kiểm thử thành công | 197 |
 | Kiểm thử thất bại | 0 |
-| Độ bao phủ mã nguồn | 81% |
+| Độ bao phủ mã nguồn | 92% |
 
-Đây là kết quả của lần chạy kiểm thử gần nhất trong quá trình phát triển Week 14.
+Kết quả chạy ngày 15/12/2026. Cần cài `pytest` và `pytest-cov` trước khi chạy: `python -m pip install pytest pytest-cov`.
 
 ## 10. Kiểm thử API bằng Postman
 
@@ -333,6 +344,12 @@ Các nhóm kiểm thử chính:
 - Chủ sở hữu chấp nhận yêu cầu thuê.
 - Người thuê xem thông tin giao dịch.
 - Kiểm tra quyền truy cập của người dùng không liên quan.
+
+**4. Đánh giá sau giao dịch**
+
+- Chủ sở hữu hoàn tất giao dịch, người thuê gửi đánh giá.
+- Kiểm tra lỗi: giao dịch chưa hoàn tất, điểm không hợp lệ, gửi trùng, sai quyền.
+- Xem giao dịch của mình và các đánh giá công khai.
 
 Collection cũng bao gồm các trường hợp kiểm tra lỗi xác thực và phân quyền, tiêu biểu là HTTP `401 Unauthorized` và `403 Forbidden`.
 

@@ -62,6 +62,20 @@ export const api = {
       token,
     }),
   getRental: (id, token) => request(`/rentals/${id}`, { token }),
+  listRentals: (query, token) =>
+    request(`/rentals?${new URLSearchParams(query)}`, { token }),
+  completeRental: (id, token) =>
+    request(`/rentals/${id}`, {
+      method: "PATCH",
+      body: { status: "COMPLETED" },
+      token,
+    }),
+  createReview: (rentalId, data, token) =>
+    request(`/rentals/${rentalId}/reviews`, { method: "POST", body: data, token }),
+  listItemReviews: (itemId, query) =>
+    request(`/items/${itemId}/reviews?${new URLSearchParams(query)}`),
+  listUserReviews: (userId, query) =>
+    request(`/users/${userId}/reviews?${new URLSearchParams(query)}`),
 };
 
 export const CATEGORIES = [
@@ -95,6 +109,9 @@ const ERROR_MESSAGES = {
   REQUEST_NOT_FOUND: "Không tìm thấy yêu cầu thuê",
   REQUEST_ALREADY_PROCESSED: "Yêu cầu này đã được xử lý",
   RENTAL_NOT_FOUND: "Không tìm thấy giao dịch thuê",
+  RENTAL_NOT_COMPLETED: "Chỉ đánh giá được khi giao dịch thuê đã hoàn tất",
+  REVIEW_ALREADY_EXISTS: "Bạn đã gửi đánh giá này rồi",
+  INVALID_STATUS_TRANSITION: "Không thể hoàn tất giao dịch ở trạng thái hiện tại",
   INVALID_DECISION: "Quyết định không hợp lệ",
   FORBIDDEN: "Bạn không có quyền thực hiện thao tác này",
 };

@@ -156,3 +156,38 @@ def test_list_item_reviews_rejects_bad_pagination(client, rental_setup, query):
 
     assert response.status_code == 400
     assert response.get_json()["code"] == "INVALID_QUERY_PARAMETER"
+
+
+def test_list_rentals_over_http(client, rental_setup):
+    s = rental_setup
+
+    assert client.get("/api/v1/rentals").status_code == 401
+    assert client.get(
+        "/api/v1/rentals?page=0", headers=s["renter"]
+    ).status_code == 400
+
+    mine = client.get("/api/v1/rentals?role=renter", headers=s["renter"])
+    assert mine.status_code == 200
+    assert [r["rentalId"] for r in mine.get_json()["data"]] == [s["rental_id"]]
+
+    outsider = client.get("/api/v1/rentals", headers=s["outsider"])
+    assert outsider.get_json()["data"] == []
+
+
+def test_owner_reviews_are_public(client, rental_setup):
+    s = rental_setup
+    rental_url = f"/api/v1/rentals/{s['rental_id']}"
+    owner_id = client.get(
+        rental_url, headers=s["owner"]
+    ).get_json()["data"]["ownerId"]
+    client.patch(rental_url, headers=s["owner"], json={"status": "COMPLETED"})
+    client.post(
+        f"{rental_url}/reviews",
+        headers=s["renter"],
+        json={"reviewType": "OWNER", "rating": 4},
+    )
+
+    response = client.get(f"/api/v1/users/{owner_id}/reviews")
+
+    assert response.status_code == 200
+    assert response.get_json()["meta"]["averageRating"] == 4.0
