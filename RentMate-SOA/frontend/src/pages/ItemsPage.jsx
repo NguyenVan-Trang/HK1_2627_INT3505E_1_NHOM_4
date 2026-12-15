@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, CATEGORIES, errorText, formatPrice } from "../api.js";
+import { ItemCover } from "../components/ItemImages.jsx";
 
 const SORTS = {
   "": { label: "Mặc định" },
@@ -114,6 +115,7 @@ export default function ItemsPage() {
       <div className="grid">
         {state.items.map((item) => (
           <Link key={item.itemId} to={`/items/${item.itemId}`} className="card">
+            <ItemCover item={item} />
             <span className="chip">{item.category}</span>
             <h3>{item.name}</h3>
             <p className="card-desc">{item.description || "Chưa có mô tả"}</p>

@@ -3,7 +3,12 @@ from uuid import uuid4
 from sqlalchemy import func, select
 
 from backend.marketplace.extensions import db
-from backend.marketplace.models import Asset, Category, User
+from backend.marketplace.models import Asset, AssetImage, Category, User
+from backend.marketplace.modules.catalog.images import (
+    MAX_IMAGES_PER_ITEM,
+    delete_image_file,
+    save_image_file,
+)
 
 
 class AssetNotFound(Exception):
@@ -15,6 +20,14 @@ class AssetOwnerMismatch(Exception):
 
 
 class DemoUserNotSeeded(Exception):
+    pass
+
+
+class ImageLimitExceeded(Exception):
+    pass
+
+
+class ImageNotFound(Exception):
     pass
 
 
@@ -96,3 +109,65 @@ def deactivate_asset(asset_id, owner_id):
             raise AssetOwnerMismatch
         asset.status = "INACTIVE"
         db.session.flush()
+
+
+def _owned_asset(asset_id, owner_id):
+    asset = db.session.get(Asset, asset_id)
+    if asset is None:
+        raise AssetNotFound
+    if asset.owner_id != owner_id:
+        raise AssetOwnerMismatch
+    return asset
+
+
+def add_asset_images(asset_id, owner_id, uploads):
+    """Attach checked uploads, a list of (bytes, extension), to an item.
+
+    The files are written only after ownership and the per-item limit are
+    checked; if the database write fails they are removed again.
+    """
+    saved_urls = []
+    try:
+        with db.session.begin():
+            asset = _owned_asset(asset_id, owner_id)
+            if len(asset.images) + len(uploads) > MAX_IMAGES_PER_ITEM:
+                raise ImageLimitExceeded
+
+            next_position = max(
+                (image.position for image in asset.images), default=-1
+            ) + 1
+            created = []
+            for offset, (content, extension) in enumerate(uploads):
+                url = save_image_file(content, extension)
+                saved_urls.append(url)
+                image = AssetImage(
+                    image_id=str(uuid4()),
+                    asset_id=asset.asset_id,
+                    image_url=url,
+                    position=next_position + offset,
+                )
+                db.session.add(image)
+                created.append(image)
+            db.session.flush()
+    except Exception:
+        for url in saved_urls:
+            delete_image_file(url)
+        raise
+
+    return created
+
+
+def delete_asset_image(asset_id, image_id, owner_id):
+    with db.session.begin():
+        asset = _owned_asset(asset_id, owner_id)
+        image = db.session.get(AssetImage, image_id)
+        if image is None or image.asset_id != asset.asset_id:
+            raise ImageNotFound
+
+        image_url = image.image_url
+        asset.images.remove(image)
+        for position, remaining in enumerate(asset.images):
+            remaining.position = position
+        db.session.flush()
+
+    delete_image_file(image_url)

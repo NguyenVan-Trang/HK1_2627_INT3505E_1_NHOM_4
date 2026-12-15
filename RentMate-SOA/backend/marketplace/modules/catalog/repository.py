@@ -1,5 +1,5 @@
 from sqlalchemy import func
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 from backend.marketplace.extensions import db
 from backend.marketplace.models import Asset, Category
@@ -33,7 +33,13 @@ def list_active_assets(keyword, category_name, sort_by, descending, offset, limi
             sort_column.desc() if descending else sort_column.asc()
         )
 
-    assets = query.offset(offset).limit(limit).all()
+    # Load every listed item's photos in one extra query, not one per item.
+    assets = (
+        query.options(selectinload(Asset.images))
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
     return assets, total
 
 

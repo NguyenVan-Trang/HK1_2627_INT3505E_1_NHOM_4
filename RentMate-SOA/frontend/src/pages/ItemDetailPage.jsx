@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, errorText, formatPrice } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import { ItemGallery } from "../components/ItemImages.jsx";
 import { ItemReviews, OwnerRating } from "../components/Reviews.jsx";
 
 function today() {
@@ -86,6 +87,7 @@ export default function ItemDetailPage() {
           <Link to="/" className="back">
             ← Danh sách
           </Link>
+          <ItemGallery key={item.itemId} item={item} />
           <span className="chip">{item.category}</span>
           <h1>{item.name}</h1>
           <p className="detail-desc">{item.description || "Chưa có mô tả."}</p>

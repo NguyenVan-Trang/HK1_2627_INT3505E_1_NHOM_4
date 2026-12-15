@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, CATEGORIES, errorText } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import { ImagePicker } from "../components/ItemImages.jsx";
 
 const EMPTY = {
   name: "",
@@ -17,10 +18,14 @@ export default function ItemFormPage() {
   const editing = Boolean(itemId);
   const { token, user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState(EMPTY);
   const [loading, setLoading] = useState(editing);
-  const [error, setError] = useState("");
+  // Set when the item was created but its photos failed to upload.
+  const [error, setError] = useState(location.state?.uploadError || "");
   const [busy, setBusy] = useState(false);
+  const [images, setImages] = useState([]);
+  const [pendingFiles, setPendingFiles] = useState([]);
 
   useEffect(() => {
     if (!editing) return;
@@ -41,6 +46,7 @@ export default function ItemFormPage() {
           deposit: String(item.deposit),
           status: item.status,
         });
+        setImages(item.images || []);
         setLoading(false);
       })
       .catch((err) => {
@@ -68,19 +74,50 @@ export default function ItemFormPage() {
       pricePerDay: Number(form.pricePerDay),
       deposit: Number(form.deposit || 0),
     };
+    let savedId = editing ? itemId : null;
     try {
-      let result;
       if (editing) {
         payload.status = form.status;
-        result = await api.updateItem(itemId, payload, token);
+        await api.updateItem(itemId, payload, token);
       } else {
-        result = await api.createItem(payload, token);
+        savedId = (await api.createItem(payload, token)).data.itemId;
       }
-      navigate(`/items/${result.data.itemId}`, { replace: true });
     } catch (err) {
       setError(errorText(err));
-    } finally {
       setBusy(false);
+      return;
+    }
+
+    if (pendingFiles.length) {
+      try {
+        await api.uploadItemImages(savedId, pendingFiles, token);
+      } catch (err) {
+        const message = `Đã lưu món đồ nhưng chưa tải được ảnh: ${errorText(err)}`;
+        setBusy(false);
+        setError(message);
+        if (!editing) {
+          // The item exists now: continue on its edit page to retry the photos.
+          // The router may keep this component mounted, so the message is set
+          // above as well as passed in the navigation state.
+          navigate(`/items/${savedId}/edit`, {
+            replace: true,
+            state: { uploadError: message },
+          });
+        }
+        return;
+      }
+    }
+    navigate(`/items/${savedId}`, { replace: true });
+  }
+
+  async function deleteImage(image) {
+    if (!window.confirm("Xóa ảnh này?")) return;
+    setError("");
+    try {
+      await api.deleteItemImage(itemId, image.imageId, token);
+      setImages((current) => current.filter((i) => i.imageId !== image.imageId));
+    } catch (err) {
+      setError(errorText(err));
     }
   }
 
@@ -134,6 +171,12 @@ export default function ItemFormPage() {
             />
           </label>
         </div>
+        <ImagePicker
+          existing={images}
+          onDeleteExisting={deleteImage}
+          pending={pendingFiles}
+          onPendingChange={setPendingFiles}
+        />
         {editing && (
           <label>
             Trạng thái
@@ -145,7 +188,13 @@ export default function ItemFormPage() {
         )}
         {error && <div className="alert alert-error">{error}</div>}
         <button className="btn btn-primary" disabled={busy}>
-          {busy ? "Đang lưu..." : editing ? "Lưu thay đổi" : "Đăng đồ"}
+          {busy
+            ? pendingFiles.length
+              ? "Đang lưu và tải ảnh..."
+              : "Đang lưu..."
+            : editing
+              ? "Lưu thay đổi"
+              : "Đăng đồ"}
         </button>
       </form>
     </div>

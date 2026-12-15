@@ -221,6 +221,8 @@ Các API nghiệp vụ sử dụng tiền tố `/api/v1`.
 | Tài sản | POST | `/items` | Tạo tài sản mới |
 | Tài sản | PATCH | `/items/{itemId}` | Cập nhật tài sản |
 | Tài sản | DELETE | `/items/{itemId}` | Ngừng cung cấp tài sản |
+| Ảnh tài sản | POST | `/items/{itemId}/images` | Tải lên ảnh (multipart, trường `images`) |
+| Ảnh tài sản | DELETE | `/items/{itemId}/images/{imageId}` | Xóa một ảnh |
 | Yêu cầu thuê | GET | `/rental-requests` | Yêu cầu mình đã gửi (`role=renter`) hoặc nhận được (`role=owner`), lọc theo `status` |
 | Yêu cầu thuê | POST | `/rental-requests` | Tạo yêu cầu thuê |
 | Yêu cầu thuê | PATCH | `/rental-requests/{requestId}` | Chấp nhận hoặc từ chối yêu cầu |
@@ -247,6 +249,7 @@ Hệ thống thực hiện kiểm soát quyền truy cập đối với các tha
 
 - Chỉ người dùng đã xác thực mới được thực hiện các thao tác yêu cầu JWT.
 - Chỉ chủ sở hữu tài sản mới được cập nhật hoặc ngừng cung cấp tài sản của mình.
+- Chỉ chủ sở hữu tài sản mới được thêm hoặc xóa ảnh của tài sản. Ảnh nhận JPG, PNG hoặc WebP (kiểm tra theo nội dung tệp), tối đa 5 MB mỗi ảnh và 8 ảnh mỗi tài sản.
 - Chỉ chủ sở hữu tài sản mới được chấp nhận hoặc từ chối yêu cầu thuê.
 - Chỉ người thuê hoặc chủ sở hữu tài sản mới được xem thông tin giao dịch thuê tương ứng.
 - Chỉ chủ sở hữu tài sản mới được đánh dấu giao dịch thuê là đã hoàn tất.
@@ -315,12 +318,13 @@ Mở tệp `index.html` bằng trình duyệt để xem chi tiết độ bao ph�
 
 ### 9.1. Phạm vi kiểm thử
 
-Bộ kiểm thử tự động hiện có 221 trường hợp, tập trung vào:
+Bộ kiểm thử tự động hiện có 263 trường hợp, tập trung vào:
 
 - Kiểm tra trạng thái hoạt động của hệ thống.
 - Đăng ký và đăng nhập tài khoản.
 - Kiểm tra xác thực JWT và phân quyền.
 - Tạo, xem, cập nhật và ngừng cung cấp tài sản.
+- Tải lên, hiển thị và xóa ảnh tài sản; từ chối tệp không phải ảnh, ảnh quá lớn, vượt số lượng, sai quyền.
 - Tạo yêu cầu thuê tài sản.
 - Chấp nhận và từ chối yêu cầu thuê.
 - Kiểm tra quyền truy cập thông tin giao dịch thuê.
@@ -334,8 +338,8 @@ Bộ kiểm thử tự động hiện có 221 trường hợp, tập trung vào:
 
 | Chỉ số | Kết quả |
 |---|---:|
-| Tổng số kiểm thử | 221 |
-| Kiểm thử thành công | 221 |
+| Tổng số kiểm thử | 263 |
+| Kiểm thử thành công | 263 |
 | Kiểm thử thất bại | 0 |
 | Độ bao phủ mã nguồn | 93% |
 
@@ -358,6 +362,7 @@ Các nhóm kiểm thử chính:
 - Tìm kiếm và lọc tài sản.
 - Tạo tài sản mới.
 - Xem chi tiết tài sản.
+- Tải lên, xem và xóa ảnh tài sản; kiểm tra lỗi tệp không phải ảnh và sai quyền.
 - Cập nhật thông tin tài sản.
 
 **3. Quy trình thuê tài sản**
@@ -387,6 +392,8 @@ http://localhost:5000/api/v1
 
 Cần khởi chạy Backend trước khi thực hiện các request.
 
+Các request tải ảnh dùng tệp mẫu trong `postman/fixtures/` theo đường dẫn tương đối. Khi chạy bằng Newman, chạy lệnh từ thư mục `RentMate-SOA/`. Khi dùng ứng dụng Postman, đặt Working Directory (Settings → General) là thư mục `RentMate-SOA/`, hoặc chọn lại tệp trong tab Body.
+
 ## 11. Quy trình nghiệp vụ chính
 
 Một giao dịch thuê tài sản điển hình diễn ra như sau:
@@ -407,6 +414,7 @@ Một giao dịch thuê tài sản điển hình diễn ra như sau:
 - Các API được bảo vệ yêu cầu JWT Access Token hợp lệ.
 - Có thể sử dụng lệnh seed-data để khởi tạo dữ liệu mẫu.
 - SQLite được sử dụng làm cơ sở dữ liệu mặc định trong môi trường phát triển.
+- Ảnh tài sản được lưu tại `backend/uploads/` (đã bỏ qua trong Git) và phục vụ qua đường dẫn `/uploads/items/...`. Có thể đổi thư mục bằng biến môi trường `UPLOAD_FOLDER`.
 - Không đưa tệp cơ sở dữ liệu cá nhân, môi trường ảo hoặc thông tin bí mật vào GitHub.
 
 ## 13. Kho mã nguồn

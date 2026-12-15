@@ -315,6 +315,10 @@ paths:
                       deposit: 1000000.0
                       status: ACTIVE
                       createdAt: '2026-12-09T01:00:00+07:00'
+                      images:
+                        - imageId: 7d1f2c3a-5b6e-4f70-8a9b-0c1d2e3f4a5b
+                          url: /uploads/items/0b6c7d1e-2f3a-4b5c-9d6e-7f8a9b0c1d2e.jpg
+                          position: 0
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
@@ -389,6 +393,187 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /items/{itemId}/images:
+    parameters:
+      - name: itemId
+        in: path
+        required: true
+        description: Item UUID
+        schema:
+          type: string
+          format: uuid
+
+    post:
+      tags:
+        - Items
+      summary: Upload item photos
+      description: |
+        Only the item owner can add photos. Send one or more files in the
+        `images` field. Accepted types are JPEG, PNG and WebP, detected from
+        the file content rather than its name. Each file may be at most 5 MB
+        and an item may hold at most 8 photos. If any file is rejected, none
+        are saved. New photos are added after the existing ones; the photo at
+        position 0 is the item's cover.
+      operationId: uploadItemImages
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - images
+              properties:
+                images:
+                  type: array
+                  minItems: 1
+                  maxItems: 8
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        '201':
+          description: Photos saved. Returns only the photos created by this request.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ItemImage'
+              example:
+                data:
+                  - imageId: 7d1f2c3a-5b6e-4f70-8a9b-0c1d2e3f4a5b
+                    url: /uploads/items/0b6c7d1e-2f3a-4b5c-9d6e-7f8a9b0c1d2e.jpg
+                    position: 0
+        '400':
+          description: Invalid item ID, no file sent, or a file that is not a supported image
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                InvalidItemId:
+                  summary: Item ID is not a UUID
+                  value:
+                    code: INVALID_ITEM_ID
+                    message: itemId must be a valid UUID
+                NoImages:
+                  summary: No file in the images field
+                  value:
+                    code: NO_IMAGES
+                    message: Send one or more files in the 'images' field of a multipart/form-data body
+                InvalidImage:
+                  summary: File is not JPEG, PNG or WebP
+                  value:
+                    code: INVALID_IMAGE
+                    message: 'notes.png: only JPEG, PNG and WebP images are accepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The item would have more than 8 photos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: IMAGE_LIMIT_EXCEEDED
+                message: An item can have at most 8 images
+        '413':
+          description: A file is over 5 MB, or the whole request is over 41 MB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ImageTooLarge:
+                  summary: One file is over 5 MB
+                  value:
+                    code: IMAGE_TOO_LARGE
+                    message: 'big.jpg: each image must be at most 5 MB'
+                RequestTooLarge:
+                  summary: Request body over the server limit
+                  value:
+                    code: REQUEST_ENTITY_TOO_LARGE
+                    message: Request body is too large
+
+  /items/{itemId}/images/{imageId}:
+    parameters:
+      - name: itemId
+        in: path
+        required: true
+        description: Item UUID
+        schema:
+          type: string
+          format: uuid
+      - name: imageId
+        in: path
+        required: true
+        description: Image UUID
+        schema:
+          type: string
+          format: uuid
+
+    delete:
+      tags:
+        - Items
+      summary: Delete an item photo
+      description: |
+        Only the item owner can delete a photo. The remaining photos are
+        renumbered from position 0, so the next one becomes the cover.
+      operationId: deleteItemImage
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Photo deleted. No response body.
+        '400':
+          description: Invalid item or image ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                InvalidItemId:
+                  summary: Item ID is not a UUID
+                  value:
+                    code: INVALID_ITEM_ID
+                    message: itemId must be a valid UUID
+                InvalidImageId:
+                  summary: Image ID is not a UUID
+                  value:
+                    code: INVALID_IMAGE_ID
+                    message: imageId must be a valid UUID
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Item not found, or the photo does not belong to this item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ItemNotFound:
+                  summary: Item not found
+                  value:
+                    code: ITEM_NOT_FOUND
+                    message: Item not found
+                ImageNotFound:
+                  summary: Image not found
+                  value:
+                    code: IMAGE_NOT_FOUND
+                    message: Image not found
 
   # =====================================================
   # RENTAL REQUESTS
@@ -1206,6 +1391,7 @@ components:
         - deposit
         - status
         - createdAt
+        - images
       properties:
         itemId:
           type: string
@@ -1235,6 +1421,34 @@ components:
         createdAt:
           type: string
           format: date-time
+        images:
+          type: array
+          description: Photos ordered by position; the first is the cover. Empty when the item has none.
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/ItemImage'
+
+    ItemImage:
+      type: object
+      required:
+        - imageId
+        - url
+        - position
+      properties:
+        imageId:
+          type: string
+          format: uuid
+        url:
+          type: string
+          description: |
+            Path of the photo on the API host, outside the /api/v1 prefix
+            (for example http://localhost:5000/uploads/items/<file>). It needs
+            no authentication.
+          example: /uploads/items/0b6c7d1e-2f3a-4b5c-9d6e-7f8a9b0c1d2e.jpg
+        position:
+          type: integer
+          minimum: 0
+          description: Display order, starting at 0
 
     ItemCreateRequest:
       type: object
