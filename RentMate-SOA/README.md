@@ -422,3 +422,10 @@ Một giao dịch thuê tài sản điển hình diễn ra như sau:
 GitHub Repository:
 
 https://github.com/NguyenVan-Trang/HK1_2627_INT3505E_1_NHOM_4
+
+## 14. API Lifecycle & Developer Quickstart
+
+Tài liệu hướng dẫn tích hợp API, xác thực JWT,
+workflow nghiệp vụ và kế hoạch quản lý vòng đời API:
+
+- [API Lifecycle & Developer Quickstart](docs/API_Lifecycle_and_Quickstart.md)
