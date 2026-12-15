@@ -221,6 +221,7 @@ Các API nghiệp vụ sử dụng tiền tố `/api/v1`.
 | Tài sản | POST | `/items` | Tạo tài sản mới |
 | Tài sản | PATCH | `/items/{itemId}` | Cập nhật tài sản |
 | Tài sản | DELETE | `/items/{itemId}` | Ngừng cung cấp tài sản |
+| Yêu cầu thuê | GET | `/rental-requests` | Yêu cầu mình đã gửi (`role=renter`) hoặc nhận được (`role=owner`), lọc theo `status` |
 | Yêu cầu thuê | POST | `/rental-requests` | Tạo yêu cầu thuê |
 | Yêu cầu thuê | PATCH | `/rental-requests/{requestId}` | Chấp nhận hoặc từ chối yêu cầu |
 | Giao dịch thuê | GET | `/rentals` | Danh sách giao dịch thuê của người đang đăng nhập (lọc theo `role`) |
@@ -250,6 +251,25 @@ Hệ thống thực hiện kiểm soát quyền truy cập đối với các tha
 - Chỉ người thuê hoặc chủ sở hữu tài sản mới được xem thông tin giao dịch thuê tương ứng.
 - Chỉ chủ sở hữu tài sản mới được đánh dấu giao dịch thuê là đã hoàn tất.
 - Chỉ người thuê mới được gửi đánh giá, và chỉ khi giao dịch đã hoàn tất (`COMPLETED`). Mỗi giao dịch, người thuê gửi tối đa một đánh giá cho mỗi loại (`ITEM`, `OWNER`); điểm từ 1 đến 5.
+
+### 7.3. Định dạng lỗi
+
+Mọi lỗi đều trả về cùng một dạng JSON:
+
+```json
+{ "code": "RENTAL_NOT_FOUND", "message": "Rental not found" }
+```
+
+Điều này áp dụng cả cho các lỗi không do code nghiệp vụ trả về:
+
+| HTTP | `code` | Trường hợp |
+|---|---|---|
+| 401 | `UNAUTHORIZED` | Không gửi token |
+| 401 | `INVALID_TOKEN` | Token sai định dạng hoặc sai chữ ký |
+| 401 | `TOKEN_EXPIRED` | Token hết hạn |
+| 404 | `NOT_FOUND` | Đường dẫn không tồn tại |
+| 405 | `METHOD_NOT_ALLOWED` | Sai phương thức HTTP (header `Allow` cho biết phương thức hợp lệ) |
+| 500 | `INTERNAL_SERVER_ERROR` | Lỗi không mong đợi; chi tiết chỉ ghi vào log, không trả về client |
 
 ## 8. Tài liệu API
 
@@ -295,7 +315,7 @@ Mở tệp `index.html` bằng trình duyệt để xem chi tiết độ bao ph�
 
 ### 9.1. Phạm vi kiểm thử
 
-Bộ kiểm thử tự động hiện có 197 trường hợp, tập trung vào:
+Bộ kiểm thử tự động hiện có 221 trường hợp, tập trung vào:
 
 - Kiểm tra trạng thái hoạt động của hệ thống.
 - Đăng ký và đăng nhập tài khoản.
@@ -307,15 +327,17 @@ Bộ kiểm thử tự động hiện có 197 trường hợp, tập trung vào:
 - Kiểm tra dữ liệu đầu vào không hợp lệ.
 - Kiểm tra các trường hợp xung đột trong quy trình thuê.
 - Hoàn tất giao dịch, gửi và xem đánh giá.
+- Danh sách yêu cầu thuê theo vai trò và trạng thái.
+- Định dạng lỗi thống nhất cho 401, 404, 405 và 500.
 
 ### 9.2. Kết quả kiểm thử gần nhất
 
 | Chỉ số | Kết quả |
 |---|---:|
-| Tổng số kiểm thử | 197 |
-| Kiểm thử thành công | 197 |
+| Tổng số kiểm thử | 221 |
+| Kiểm thử thành công | 221 |
 | Kiểm thử thất bại | 0 |
-| Độ bao phủ mã nguồn | 92% |
+| Độ bao phủ mã nguồn | 93% |
 
 Kết quả chạy ngày 15/12/2026. Cần cài `pytest` và `pytest-cov` trước khi chạy: `python -m pip install pytest pytest-cov`.
 
@@ -350,6 +372,10 @@ Các nhóm kiểm thử chính:
 - Chủ sở hữu hoàn tất giao dịch, người thuê gửi đánh giá.
 - Kiểm tra lỗi: giao dịch chưa hoàn tất, điểm không hợp lệ, gửi trùng, sai quyền.
 - Xem giao dịch của mình và các đánh giá công khai.
+
+**5. Định dạng lỗi**
+
+- Token sai, thiếu token, đường dẫn không tồn tại, sai phương thức HTTP.
 
 Collection cũng bao gồm các trường hợp kiểm tra lỗi xác thực và phân quyền, tiêu biểu là HTTP `401 Unauthorized` và `403 Forbidden`.
 

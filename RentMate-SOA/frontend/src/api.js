@@ -55,6 +55,8 @@ export const api = {
     request(`/items/${id}`, { method: "DELETE", token }),
   createRequest: (data, token) =>
     request("/rental-requests", { method: "POST", body: data, token }),
+  listRequests: (query, token) =>
+    request(`/rental-requests?${new URLSearchParams(query)}`, { token }),
   decideRequest: (id, decision, token) =>
     request(`/rental-requests/${id}`, {
       method: "PATCH",

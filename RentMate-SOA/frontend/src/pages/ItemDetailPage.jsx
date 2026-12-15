@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, errorText, formatPrice } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { ItemReviews, OwnerRating } from "../components/Reviews.jsx";
-import { saveRequest } from "../requestStore.js";
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -61,16 +60,6 @@ export default function ItemDetailPage() {
       };
       if (form.message.trim()) payload.message = form.message.trim();
       const result = await api.createRequest(payload, token);
-      saveRequest({
-        userId: user.userId,
-        requestId: result.data.requestId,
-        itemId: item.itemId,
-        itemName: item.name,
-        startDate: result.data.startDate,
-        endDate: result.data.endDate,
-        status: result.data.status,
-        createdAt: new Date().toISOString(),
-      });
       navigate("/requests", { state: { created: result.data.requestId } });
     } catch (err) {
       setError(errorText(err));

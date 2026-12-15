@@ -488,6 +488,67 @@
           }
         },
         {
+          "name": "List Incoming Requests (Owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/rental-requests?role=owner&status=PENDING"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Owner lists incoming requests: 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('The new request is listed as PENDING', function () {",
+                  "    const r = pm.response.json().data.find(x => x.requestId === pm.collectionVariables.get('requestId'));",
+                  "    pm.expect(r).to.be.an('object');",
+                  "    pm.expect(r.status).to.eql('PENDING');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Requests (Outsider - sees none of them)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsiderToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/rental-requests"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Outsider lists requests: 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Outsider cannot see other users\\' requests', function () {",
+                  "    const ids = pm.response.json().data.map(x => x.requestId);",
+                  "    pm.expect(ids).to.not.include(pm.collectionVariables.get('requestId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Approve Rental Request (Owner)",
           "request": {
             "method": "PATCH",
@@ -967,6 +1028,120 @@
                   "});",
                   "pm.test('Contains only OWNER reviews', function () {",
                   "    pm.response.json().data.forEach(r => pm.expect(r.reviewType).to.eql('OWNER'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Error Format",
+      "item": [
+        {
+          "name": "Invalid Token (401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer not-a-valid-token"
+              }
+            ],
+            "url": "{{baseUrl}}/rentals"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Malformed token is rejected: 401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Error body is {code: INVALID_TOKEN, message}', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.code).to.eql('INVALID_TOKEN');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing Token (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/rental-requests"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Missing token is rejected: 401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Error body is {code: UNAUTHORIZED, message}', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.code).to.eql('UNAUTHORIZED');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown Route (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/does-not-exist"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unknown route: 404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Error body is {code: NOT_FOUND, message}', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.code).to.eql('NOT_FOUND');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wrong Method (405)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Wrong method: 405', function () {",
+                  "    pm.response.to.have.status(405);",
+                  "});",
+                  "pm.test('Error body is {code: METHOD_NOT_ALLOWED, message}', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.code).to.eql('METHOD_NOT_ALLOWED');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
                   "});"
                 ]
               }

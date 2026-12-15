@@ -52,27 +52,53 @@ def update_rental_status(rental_id):
     return jsonify(result), status
 
 
-@rental_api.route("/api/v1/rentals", methods=["GET"])
-@jwt_required()
-def list_rentals():
+def _page_args():
+    """Return (page, limit, None) or (None, None, error response)."""
     try:
         page = int(request.args.get("page", "1"))
         limit = int(request.args.get("limit", "10"))
     except ValueError:
-        return jsonify(service.error_response(
+        return None, None, (jsonify(service.error_response(
             "INVALID_QUERY_PARAMETER",
             "page and limit must be integers",
-        )), 400
+        )), 400)
 
     if page < 1 or limit < 1 or limit > 100:
-        return jsonify(service.error_response(
+        return None, None, (jsonify(service.error_response(
             "INVALID_QUERY_PARAMETER",
             "page must be at least 1 and limit between 1 and 100",
-        )), 400
+        )), 400)
+
+    return page, limit, None
+
+
+@rental_api.route("/api/v1/rentals", methods=["GET"])
+@jwt_required()
+def list_rentals():
+    page, limit, error = _page_args()
+    if error:
+        return error
 
     result, status = service.list_rentals(
         get_jwt_identity(),
         request.args.get("role"),
+        page,
+        limit,
+    )
+    return jsonify(result), status
+
+
+@rental_api.route("/api/v1/rental-requests", methods=["GET"])
+@jwt_required()
+def list_rental_requests():
+    page, limit, error = _page_args()
+    if error:
+        return error
+
+    result, status = service.list_rental_requests(
+        get_jwt_identity(),
+        request.args.get("role"),
+        request.args.get("status"),
         page,
         limit,
     )

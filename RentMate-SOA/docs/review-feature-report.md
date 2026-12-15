@@ -77,7 +77,7 @@ Content-Type: application/json
 |---|---|---|
 | 400 | `INVALID_REQUEST` | Body không phải JSON object |
 | 400 | `VALIDATION_ERROR` | Sai loại đánh giá, điểm không phải số nguyên từ 1 đến 5, nhận xét quá 1000 ký tự |
-| 401 | (do thư viện JWT trả về) | Không có token |
+| 401 | `UNAUTHORIZED`, `INVALID_TOKEN`, `TOKEN_EXPIRED` | Thiếu token, token sai hoặc hết hạn |
 | 403 | `FORBIDDEN` | Không phải người thuê của giao dịch |
 | 404 | `RENTAL_NOT_FOUND` | Không có giao dịch |
 | 409 | `RENTAL_NOT_COMPLETED` | Giao dịch chưa hoàn tất |
@@ -153,13 +153,30 @@ Mở terminal khác, chạy `npm install` và `npm run dev` trong `frontend/`, r
 - Chủ đồ hoàn tất được giao dịch trước ngày kết thúc, kể cả trước ngày bắt đầu. Nhóm cần quyết định có chặn hay không; nếu chặn, giao dịch mới tạo sẽ không demo được ngay.
 - Chủ đồ chưa đánh giá được người thuê. Tài liệu thiết kế xếp phần này vào giai đoạn mở rộng.
 - Đánh giá đã gửi không sửa hoặc xóa được, và chưa có kiểm duyệt nội dung.
-- Chưa có `GET /rental-requests`, nên chủ đồ vẫn phải nhập mã yêu cầu thuê để duyệt trên web.
-- Lỗi 401 do thư viện JWT trả về có dạng `{"msg": ...}`, khác dạng `{"code", "message"}` của các lỗi còn lại. Lỗi này có từ trước và ảnh hưởng mọi endpoint cần đăng nhập.
 
-## 9. Bằng chứng
+Hai hạn chế từng ghi ở đây đã được khắc phục ở commit sau (xem [mvp-gap-fixes.md](mvp-gap-fixes.md)): chủ đồ nay thấy danh sách yêu cầu gửi tới mình, và lỗi token trả về đúng định dạng chung.
+
+## 9. Tích hợp liên tục (CI)
+
+Dự án có một workflow GitHub Actions tự chạy kiểm thử mỗi khi có push hoặc pull request thay đổi thư mục `RentMate-SOA/`; cũng có thể chạy tay từ tab **Actions**. Vì `RentMate-SOA/` là thư mục con của repo, tệp workflow nằm ở gốc repo: `.github/workflows/rentmate-ci.yml`.
+
+| Job | Các bước | Điều kiện đạt |
+|---|---|---|
+| Backend tests | Cài `requirements.txt`, `pytest`, `pytest-cov`; chạy `python -m pytest --cov=backend` | Mọi test đạt |
+| Frontend build | `npm ci` (hoặc `npm install` nếu chưa có `package-lock.json`); `npm run build` | Vite build không lỗi |
+| API tests (Newman) | Tạo database SQLite trống, chạy `flask db upgrade` và `flask seed-data`, khởi động backend ở cổng 5000, chạy Postman collection bằng Newman | Mọi kiểm tra trong collection đạt |
+
+Job Newman chỉ chạy khi job pytest đã đạt. Mỗi lần chạy dùng database mới, nên kết quả không phụ thuộc dữ liệu cũ. Khi lỗi, job in log backend. Kết quả Newman được lưu dưới dạng JUnit trong artifact `newman-report`, tải về được từ trang của lần chạy.
+
+**Chạy thử tại máy (15/12/2026)** với đúng các bước trên: pytest 221 đạt, 0 lỗi; frontend build thành công; Newman 34 request, 57 kiểm tra, 0 lỗi.
+
+**Chưa có.** Workflow chưa triển khai tự động (CD) lên máy chủ nào; việc này cần tài khoản dịch vụ ngoài. Workflow chỉ chạy trên GitHub sau khi tệp được push lên repo.
+
+## 10. Bằng chứng
 
 - Commit `82d82a7`: API gửi và xem đánh giá, hoàn tất giao dịch, migration, test.
 - Commit `feat: complete review feature across API, web and docs`: danh sách giao dịch, đánh giá chủ đồ, giao diện web, dữ liệu mẫu, Postman, báo cáo.
 - Mã nguồn: `backend/marketplace/modules/review/`, `backend/marketplace/models/review.py`, `frontend/src/components/`.
 - Đặc tả API: `api/openapi.yaml`.
 - Postman: `postman/RentMate-Week14.postman_collection.json`.
+- CI: `.github/workflows/rentmate-ci.yml` (ở gốc repo).

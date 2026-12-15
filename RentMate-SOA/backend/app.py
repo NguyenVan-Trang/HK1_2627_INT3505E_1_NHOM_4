@@ -3,6 +3,7 @@
 from flask import Blueprint, Flask, jsonify
 from flask_cors import CORS
 
+from backend.marketplace.errors import register_error_handlers
 from backend.marketplace.extensions import db, migrate, jwt
 from backend.marketplace.modules.catalog import catalog_api
 from backend.marketplace.modules.auth import auth_api
@@ -69,6 +70,7 @@ def create_app(test_config=None):
     )
 
     CORS(flask_app)
+    register_error_handlers(flask_app)
 
     flask_app.register_blueprint(legacy_api)
     flask_app.register_blueprint(catalog_api)

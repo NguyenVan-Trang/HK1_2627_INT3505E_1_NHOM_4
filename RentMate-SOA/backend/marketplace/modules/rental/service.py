@@ -1,5 +1,5 @@
 ﻿import logging
-from datetime import date
+from datetime import date, timezone
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, or_, select
@@ -415,6 +415,99 @@ def list_rentals(user_id, role, page, limit):
                 ),
             }
             for rental in rentals
+        ],
+        "meta": {"page": page, "limit": limit, "total": total},
+    }, 200
+
+
+REQUEST_STATUSES = ("PENDING", "APPROVED", "REJECTED")
+
+
+def _utc_isoformat(value):
+    # SQLite returns naive datetimes; they are stored in UTC.
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.isoformat()
+
+
+def list_rental_requests(user_id, role, status, page, limit):
+    """List rental requests the user sent (renter) or received (owner).
+
+    role: "renter", "owner", or None for both. status: optional filter.
+    """
+    if user_id is None:
+        return error_response(
+            "UNAUTHORIZED", "Authentication required"
+        ), 401
+
+    if role not in (None, "renter", "owner"):
+        return error_response(
+            "INVALID_QUERY_PARAMETER", "role must be renter or owner"
+        ), 400
+
+    if status is not None and status not in REQUEST_STATUSES:
+        return error_response(
+            "INVALID_QUERY_PARAMETER",
+            "status must be PENDING, APPROVED or REJECTED",
+        ), 400
+
+    sent = RentalRequest.renter_id == user_id
+    received = Asset.owner_id == user_id
+    if role == "renter":
+        condition = sent
+    elif role == "owner":
+        condition = received
+    else:
+        condition = or_(sent, received)
+
+    conditions = [condition]
+    if status is not None:
+        conditions.append(RentalRequest.status == status)
+
+    base = (
+        select(RentalRequest)
+        .join(Asset, RentalRequest.asset_id == Asset.asset_id)
+        .where(*conditions)
+    )
+
+    total = db.session.scalar(
+        select(func.count()).select_from(base.subquery())
+    )
+
+    requests = db.session.scalars(
+        base.options(
+            joinedload(RentalRequest.asset),
+            joinedload(RentalRequest.renter),
+            joinedload(RentalRequest.rental),
+        )
+        .order_by(
+            RentalRequest.created_at.desc(), RentalRequest.request_id
+        )
+        .offset((page - 1) * limit)
+        .limit(limit)
+    ).all()
+
+    return {
+        "data": [
+            {
+                "requestId": rental_request.request_id,
+                "itemId": rental_request.asset_id,
+                "itemName": rental_request.asset.name,
+                "ownerId": rental_request.asset.owner_id,
+                "renterId": rental_request.renter_id,
+                "renterName": rental_request.renter.full_name,
+                "startDate": rental_request.start_date.isoformat(),
+                "endDate": rental_request.end_date.isoformat(),
+                "status": rental_request.status,
+                "message": rental_request.message,
+                "createdAt": _utc_isoformat(rental_request.created_at),
+                "rentalId": (
+                    rental_request.rental.rental_id
+                    if rental_request.rental is not None
+                    else None
+                ),
+            }
+            for rental_request in requests
         ],
         "meta": {"page": page, "limit": limit, "total": total},
     }, 200

@@ -395,6 +395,86 @@ paths:
   # =====================================================
 
   /rental-requests:
+    get:
+      tags:
+        - Rental Requests
+      summary: List rental requests sent or received by the caller
+      description: |
+        role=renter returns requests the caller sent. role=owner returns
+        requests for the caller's items. Without role, both are returned.
+        Newest first. Other users' requests are never returned.
+      operationId: listRentalRequests
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum:
+              - renter
+              - owner
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - APPROVED
+              - REJECTED
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: Rental requests retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RentalRequestSummary'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+              examples:
+                IncomingPending:
+                  summary: One pending request for the owner's item
+                  value:
+                    data:
+                      - requestId: 550e8400-e29b-41d4-a716-446655440004
+                        itemId: 550e8400-e29b-41d4-a716-446655440003
+                        itemName: Canon EOS R50
+                        ownerId: 550e8400-e29b-41d4-a716-446655440001
+                        renterId: 550e8400-e29b-41d4-a716-446655440002
+                        renterName: Nguyen Van B
+                        startDate: '2026-12-20'
+                        endDate: '2026-12-22'
+                        status: PENDING
+                        message: Can I pick it up on Friday evening?
+                        createdAt: '2026-12-15T09:30:00+00:00'
+                        rentalId: null
+                    meta:
+                      page: 1
+                      limit: 10
+                      total: 1
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
     post:
       tags:
         - Rental Requests
@@ -1257,6 +1337,33 @@ components:
         message:
           type: string
 
+    RentalRequestSummary:
+      allOf:
+        - $ref: '#/components/schemas/RentalRequest'
+        - type: object
+          required:
+            - itemName
+            - ownerId
+            - renterName
+            - createdAt
+            - rentalId
+          properties:
+            itemName:
+              type: string
+            ownerId:
+              type: string
+              format: uuid
+            renterName:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+            rentalId:
+              type: string
+              format: uuid
+              nullable: true
+              description: The rental created when the request was approved
+
     RentalRequestDecision:
       type: object
       required:
@@ -1430,6 +1537,11 @@ components:
 
     ErrorResponse:
       type: object
+      description: |
+        Every error response uses this format, including unknown routes
+        (NOT_FOUND), wrong methods (METHOD_NOT_ALLOWED), token errors
+        (UNAUTHORIZED, INVALID_TOKEN, TOKEN_EXPIRED) and unexpected server
+        errors (INTERNAL_SERVER_ERROR).
       required:
         - code
         - message
@@ -1473,10 +1585,20 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
           examples:
             AuthenticationRequired:
-              summary: Authentication required
+              summary: No access token
               value:
                 code: UNAUTHORIZED
                 message: Authentication required
+            InvalidToken:
+              summary: Malformed token or wrong signature
+              value:
+                code: INVALID_TOKEN
+                message: Access token is invalid
+            TokenExpired:
+              summary: Token has expired
+              value:
+                code: TOKEN_EXPIRED
+                message: Access token has expired
 
     Forbidden:
       description: User does not have permission to access this resource
@@ -1498,6 +1620,11 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
           examples:
+            RouteNotFound:
+              summary: Unknown URL
+              value:
+                code: NOT_FOUND
+                message: Resource not found
             ItemNotFound:
               summary: Item not found
               value:
