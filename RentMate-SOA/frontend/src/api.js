@@ -10,7 +10,9 @@ export class ApiError extends Error {
 
 async function request(path, { method = "GET", body, token } = {}) {
   const headers = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData sets its own multipart Content-Type (with the boundary).
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let response;
@@ -18,7 +20,7 @@ async function request(path, { method = "GET", body, token } = {}) {
     response = await fetch(`${BASE}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined || isForm ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "NETWORK_ERROR", "Không kết nối được tới máy chủ");
@@ -53,8 +55,17 @@ export const api = {
     request(`/items/${id}`, { method: "PATCH", body: data, token }),
   deactivateItem: (id, token) =>
     request(`/items/${id}`, { method: "DELETE", token }),
+  uploadItemImages: (id, files, token) => {
+    const form = new FormData();
+    for (const file of files) form.append("images", file);
+    return request(`/items/${id}/images`, { method: "POST", body: form, token });
+  },
+  deleteItemImage: (id, imageId, token) =>
+    request(`/items/${id}/images/${imageId}`, { method: "DELETE", token }),
   createRequest: (data, token) =>
     request("/rental-requests", { method: "POST", body: data, token }),
+  listRequests: (query, token) =>
+    request(`/rental-requests?${new URLSearchParams(query)}`, { token }),
   decideRequest: (id, decision, token) =>
     request(`/rental-requests/${id}`, {
       method: "PATCH",
@@ -62,6 +73,20 @@ export const api = {
       token,
     }),
   getRental: (id, token) => request(`/rentals/${id}`, { token }),
+  listRentals: (query, token) =>
+    request(`/rentals?${new URLSearchParams(query)}`, { token }),
+  completeRental: (id, token) =>
+    request(`/rentals/${id}`, {
+      method: "PATCH",
+      body: { status: "COMPLETED" },
+      token,
+    }),
+  createReview: (rentalId, data, token) =>
+    request(`/rentals/${rentalId}/reviews`, { method: "POST", body: data, token }),
+  listItemReviews: (itemId, query) =>
+    request(`/items/${itemId}/reviews?${new URLSearchParams(query)}`),
+  listUserReviews: (userId, query) =>
+    request(`/users/${userId}/reviews?${new URLSearchParams(query)}`),
 };
 
 export const CATEGORIES = [
@@ -76,6 +101,13 @@ export const CATEGORIES = [
   "Gaming Equipment",
   "Sports Equipment",
 ];
+
+// Same limits as the backend (catalog/images.py).
+export const IMAGE_RULES = {
+  maxCount: 8,
+  maxBytes: 5 * 1024 * 1024,
+  types: ["image/jpeg", "image/png", "image/webp"],
+};
 
 export function formatPrice(value) {
   return `${new Intl.NumberFormat("vi-VN").format(value)} ₫`;
@@ -95,7 +127,16 @@ const ERROR_MESSAGES = {
   REQUEST_NOT_FOUND: "Không tìm thấy yêu cầu thuê",
   REQUEST_ALREADY_PROCESSED: "Yêu cầu này đã được xử lý",
   RENTAL_NOT_FOUND: "Không tìm thấy giao dịch thuê",
+  RENTAL_NOT_COMPLETED: "Chỉ đánh giá được khi giao dịch thuê đã hoàn tất",
+  REVIEW_ALREADY_EXISTS: "Bạn đã gửi đánh giá này rồi",
+  INVALID_STATUS_TRANSITION: "Không thể hoàn tất giao dịch ở trạng thái hiện tại",
   INVALID_DECISION: "Quyết định không hợp lệ",
+  NO_IMAGES: "Chưa chọn ảnh nào",
+  INVALID_IMAGE: "Chỉ nhận ảnh JPG, PNG hoặc WebP",
+  IMAGE_TOO_LARGE: "Mỗi ảnh tối đa 5 MB",
+  IMAGE_LIMIT_EXCEEDED: "Mỗi món đồ có tối đa 8 ảnh",
+  IMAGE_NOT_FOUND: "Không tìm thấy ảnh",
+  REQUEST_ENTITY_TOO_LARGE: "Tổng dung lượng ảnh quá lớn",
   FORBIDDEN: "Bạn không có quyền thực hiện thao tác này",
 };
 

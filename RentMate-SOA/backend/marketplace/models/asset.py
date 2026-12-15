@@ -79,4 +79,5 @@ class Asset(db.Model):
             "deposit": float(self.deposit),
             "status": self.status,
             "createdAt": created_at.isoformat(),
+            "images": [image.to_api_dict() for image in self.images],
         }

@@ -22,3 +22,10 @@ class AssetImage(db.Model):
     )
 
     asset = db.relationship("Asset", back_populates="images")
+
+    def to_api_dict(self):
+        return {
+            "imageId": self.image_id,
+            "url": self.image_url,
+            "position": self.position,
+        }

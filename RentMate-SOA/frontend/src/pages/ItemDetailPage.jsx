@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, errorText, formatPrice } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { saveRequest } from "../requestStore.js";
+import { ItemGallery } from "../components/ItemImages.jsx";
+import { ItemReviews, OwnerRating } from "../components/Reviews.jsx";
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -60,16 +61,6 @@ export default function ItemDetailPage() {
       };
       if (form.message.trim()) payload.message = form.message.trim();
       const result = await api.createRequest(payload, token);
-      saveRequest({
-        userId: user.userId,
-        requestId: result.data.requestId,
-        itemId: item.itemId,
-        itemName: item.name,
-        startDate: result.data.startDate,
-        endDate: result.data.endDate,
-        status: result.data.status,
-        createdAt: new Date().toISOString(),
-      });
       navigate("/requests", { state: { created: result.data.requestId } });
     } catch (err) {
       setError(errorText(err));
@@ -91,27 +82,37 @@ export default function ItemDetailPage() {
 
   return (
     <div className="detail">
-      <div className="panel detail-main">
-        <Link to="/" className="back">
-          ← Danh sách
-        </Link>
-        <span className="chip">{item.category}</span>
-        <h1>{item.name}</h1>
-        <p className="detail-desc">{item.description || "Chưa có mô tả."}</p>
-        <dl className="facts">
-          <div>
-            <dt>Giá thuê</dt>
-            <dd>{formatPrice(item.pricePerDay)} / ngày</dd>
-          </div>
-          <div>
-            <dt>Tiền cọc</dt>
-            <dd>{formatPrice(item.deposit)}</dd>
-          </div>
-          <div>
-            <dt>Đăng ngày</dt>
-            <dd>{new Date(item.createdAt).toLocaleDateString("vi-VN")}</dd>
-          </div>
-        </dl>
+      <div className="stack">
+        <div className="panel detail-main">
+          <Link to="/" className="back">
+            ← Danh sách
+          </Link>
+          <ItemGallery key={item.itemId} item={item} />
+          <span className="chip">{item.category}</span>
+          <h1>{item.name}</h1>
+          <p className="detail-desc">{item.description || "Chưa có mô tả."}</p>
+          <dl className="facts">
+            <div>
+              <dt>Giá thuê</dt>
+              <dd>{formatPrice(item.pricePerDay)} / ngày</dd>
+            </div>
+            <div>
+              <dt>Tiền cọc</dt>
+              <dd>{formatPrice(item.deposit)}</dd>
+            </div>
+            <div>
+              <dt>Đăng ngày</dt>
+              <dd>{new Date(item.createdAt).toLocaleDateString("vi-VN")}</dd>
+            </div>
+            <div>
+              <dt>Đánh giá chủ đồ</dt>
+              <dd>
+                <OwnerRating ownerId={item.ownerId} />
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <ItemReviews key={item.itemId} itemId={item.itemId} />
       </div>
 
       <aside className="panel detail-side">

@@ -588,3 +588,292 @@ textarea:focus {
     margin-left: 0;
   }
 }
+
+.stars {
+  color: #b87414;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.stars-empty {
+  color: var(--line);
+}
+
+.rating-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.rating-summary strong {
+  font-size: 26px;
+}
+
+.review-comment {
+  margin: 6px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.review-pages,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.rental-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.review-form {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.star-input {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.star-input legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.star {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0 4px;
+  font-size: 30px;
+  line-height: 1.2;
+  color: var(--line);
+}
+
+.star.on {
+  color: #b87414;
+}
+
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.panel-head h2 {
+  margin: 0;
+}
+
+.filter-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.filter-inline select {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+
+/* ---------- Item photos ---------- */
+
+.card-photo {
+  margin: -20px -20px 8px;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius) var(--radius) 0 0;
+  overflow: hidden;
+  background: var(--paper-2);
+}
+
+.card-photo img,
+.gallery-main img,
+.photo-tile img,
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-placeholder {
+  width: 100%;
+  height: 100%;
+  min-height: 160px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+  font-size: 14px;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 12px, rgba(20, 33, 61, 0.04) 12px 24px),
+    var(--paper-2);
+}
+
+.gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.gallery-main {
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--paper-2);
+  margin-top: 8px;
+}
+
+.gallery .gallery-main {
+  margin-top: 0;
+}
+
+.gallery-thumbs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.thumb {
+  flex: 0 0 72px;
+  height: 54px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--paper-2);
+  opacity: 0.75;
+}
+
+.thumb:hover,
+.thumb.active {
+  opacity: 1;
+}
+
+.thumb.active {
+  border-color: var(--teal);
+}
+
+.photo-picker {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px 16px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.photo-picker legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
+
+.photo-picker p {
+  margin: 0;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+}
+
+.photo-tile {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+}
+
+.photo-tile.pending {
+  border-style: dashed;
+  border-color: var(--teal);
+}
+
+.photo-badge,
+.photo-new {
+  position: absolute;
+  left: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.photo-badge {
+  top: 6px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.photo-new {
+  bottom: 6px;
+  background: var(--green-bg);
+  color: var(--teal-dark);
+}
+
+.photo-remove {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(20, 33, 61, 0.75);
+  color: #fff;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.photo-remove:hover {
+  background: var(--red);
+}
+
+.photo-add {
+  aspect-ratio: 1;
+  border: 1px dashed var(--ink-soft);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.photo-add span {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.photo-add:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+}

@@ -19,6 +19,8 @@ tags:
     description: Rental request management
   - name: Rentals
     description: Rental transaction management
+  - name: Reviews
+    description: Reviews submitted after a completed rental
 
 paths:
   # =====================================================
@@ -59,19 +61,19 @@ paths:
                     properties:
                       user:
                         $ref: '#/components/schemas/User'
-          examples:
-            RegistrationSuccessful:
-              summary: Account registered successfully
-              value:
-                message: Registration successful
-                data:
-                  user:
-                    userId: "550e8400-e29b-41d4-a716-446655440001"
-                    fullName: "Nguyen Van An"
-                    email: "an@example.com"
-                    phone: "0901234567"
-                    role: "USER"
-                    createdAt: "2026-12-09T01:00:00+07:00"
+              examples:
+                RegistrationSuccessful:
+                  summary: Account registered successfully
+                  value:
+                    message: Registration successful
+                    data:
+                      user:
+                        userId: "550e8400-e29b-41d4-a716-446655440001"
+                        fullName: "Nguyen Van An"
+                        email: "an@example.com"
+                        phone: "0901234567"
+                        role: "USER"
+                        createdAt: "2026-12-09T01:00:00+07:00"
         '400':
           $ref: '#/components/responses/ValidationError'
         '409':
@@ -110,21 +112,21 @@ paths:
                     example: Login successful
                   data:
                     $ref: '#/components/schemas/LoginResponse'
-          examples:
-            LoginSuccessful:
-              summary: Login successful
-              value:
-                message: Login successful
-                data:
-                  user:
-                    userId: "550e8400-e29b-41d4-a716-446655440001"
-                    fullName: "Nguyen Van An"
-                    email: "an@example.com"
-                    phone: "0901234567"
-                    role: "USER"
-                    createdAt: "2026-12-09T01:00:00+07:00"
-                  accessToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example"
-                  tokenType: "Bearer"
+              examples:
+                LoginSuccessful:
+                  summary: Login successful
+                  value:
+                    message: Login successful
+                    data:
+                      user:
+                        userId: "550e8400-e29b-41d4-a716-446655440001"
+                        fullName: "Nguyen Van An"
+                        email: "an@example.com"
+                        phone: "0901234567"
+                        role: "USER"
+                        createdAt: "2026-12-09T01:00:00+07:00"
+                      accessToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example"
+                      tokenType: "Bearer"
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -313,6 +315,10 @@ paths:
                       deposit: 1000000.0
                       status: ACTIVE
                       createdAt: '2026-12-09T01:00:00+07:00'
+                      images:
+                        - imageId: 7d1f2c3a-5b6e-4f70-8a9b-0c1d2e3f4a5b
+                          url: /uploads/items/0b6c7d1e-2f3a-4b5c-9d6e-7f8a9b0c1d2e.jpg
+                          position: 0
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
@@ -388,11 +394,272 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /items/{itemId}/images:
+    parameters:
+      - name: itemId
+        in: path
+        required: true
+        description: Item UUID
+        schema:
+          type: string
+          format: uuid
+
+    post:
+      tags:
+        - Items
+      summary: Upload item photos
+      description: |
+        Only the item owner can add photos. Send one or more files in the
+        `images` field. Accepted types are JPEG, PNG and WebP, detected from
+        the file content rather than its name. Each file may be at most 5 MB
+        and an item may hold at most 8 photos. If any file is rejected, none
+        are saved. New photos are added after the existing ones; the photo at
+        position 0 is the item's cover.
+      operationId: uploadItemImages
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - images
+              properties:
+                images:
+                  type: array
+                  minItems: 1
+                  maxItems: 8
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        '201':
+          description: Photos saved. Returns only the photos created by this request.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ItemImage'
+              example:
+                data:
+                  - imageId: 7d1f2c3a-5b6e-4f70-8a9b-0c1d2e3f4a5b
+                    url: /uploads/items/0b6c7d1e-2f3a-4b5c-9d6e-7f8a9b0c1d2e.jpg
+                    position: 0
+        '400':
+          description: Invalid item ID, no file sent, or a file that is not a supported image
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                InvalidItemId:
+                  summary: Item ID is not a UUID
+                  value:
+                    code: INVALID_ITEM_ID
+                    message: itemId must be a valid UUID
+                NoImages:
+                  summary: No file in the images field
+                  value:
+                    code: NO_IMAGES
+                    message: Send one or more files in the 'images' field of a multipart/form-data body
+                InvalidImage:
+                  summary: File is not JPEG, PNG or WebP
+                  value:
+                    code: INVALID_IMAGE
+                    message: 'notes.png: only JPEG, PNG and WebP images are accepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The item would have more than 8 photos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: IMAGE_LIMIT_EXCEEDED
+                message: An item can have at most 8 images
+        '413':
+          description: A file is over 5 MB, or the whole request is over 41 MB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ImageTooLarge:
+                  summary: One file is over 5 MB
+                  value:
+                    code: IMAGE_TOO_LARGE
+                    message: 'big.jpg: each image must be at most 5 MB'
+                RequestTooLarge:
+                  summary: Request body over the server limit
+                  value:
+                    code: REQUEST_ENTITY_TOO_LARGE
+                    message: Request body is too large
+
+  /items/{itemId}/images/{imageId}:
+    parameters:
+      - name: itemId
+        in: path
+        required: true
+        description: Item UUID
+        schema:
+          type: string
+          format: uuid
+      - name: imageId
+        in: path
+        required: true
+        description: Image UUID
+        schema:
+          type: string
+          format: uuid
+
+    delete:
+      tags:
+        - Items
+      summary: Delete an item photo
+      description: |
+        Only the item owner can delete a photo. The remaining photos are
+        renumbered from position 0, so the next one becomes the cover.
+      operationId: deleteItemImage
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Photo deleted. No response body.
+        '400':
+          description: Invalid item or image ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                InvalidItemId:
+                  summary: Item ID is not a UUID
+                  value:
+                    code: INVALID_ITEM_ID
+                    message: itemId must be a valid UUID
+                InvalidImageId:
+                  summary: Image ID is not a UUID
+                  value:
+                    code: INVALID_IMAGE_ID
+                    message: imageId must be a valid UUID
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Item not found, or the photo does not belong to this item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ItemNotFound:
+                  summary: Item not found
+                  value:
+                    code: ITEM_NOT_FOUND
+                    message: Item not found
+                ImageNotFound:
+                  summary: Image not found
+                  value:
+                    code: IMAGE_NOT_FOUND
+                    message: Image not found
+
   # =====================================================
   # RENTAL REQUESTS
   # =====================================================
 
   /rental-requests:
+    get:
+      tags:
+        - Rental Requests
+      summary: List rental requests sent or received by the caller
+      description: |
+        role=renter returns requests the caller sent. role=owner returns
+        requests for the caller's items. Without role, both are returned.
+        Newest first. Other users' requests are never returned.
+      operationId: listRentalRequests
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum:
+              - renter
+              - owner
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - APPROVED
+              - REJECTED
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: Rental requests retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RentalRequestSummary'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+              examples:
+                IncomingPending:
+                  summary: One pending request for the owner's item
+                  value:
+                    data:
+                      - requestId: 550e8400-e29b-41d4-a716-446655440004
+                        itemId: 550e8400-e29b-41d4-a716-446655440003
+                        itemName: Canon EOS R50
+                        ownerId: 550e8400-e29b-41d4-a716-446655440001
+                        renterId: 550e8400-e29b-41d4-a716-446655440002
+                        renterName: Nguyen Van B
+                        startDate: '2026-12-20'
+                        endDate: '2026-12-22'
+                        status: PENDING
+                        message: Can I pick it up on Friday evening?
+                        createdAt: '2026-12-15T09:30:00+00:00'
+                        rentalId: null
+                    meta:
+                      page: 1
+                      limit: 10
+                      total: 1
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
     post:
       tags:
         - Rental Requests
@@ -537,6 +804,79 @@ paths:
   # RENTALS
   # =====================================================
 
+  /rentals:
+    get:
+      tags:
+        - Rentals
+      summary: List the caller's rentals
+      description: |
+        Returns only rentals in which the caller is the renter or the owner,
+        newest first. reviewedTypes lists the review types the caller has
+        already submitted for each rental.
+      operationId: listRentals
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: role
+          in: query
+          description: Restrict to rentals where the caller has this role
+          schema:
+            type: string
+            enum:
+              - renter
+              - owner
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: Rentals retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RentalSummary'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+              examples:
+                MyRentals:
+                  summary: One completed rental, item already reviewed
+                  value:
+                    data:
+                      - rentalId: 550e8400-e29b-41d4-a716-446655440005
+                        requestId: 550e8400-e29b-41d4-a716-446655440004
+                        itemId: 550e8400-e29b-41d4-a716-446655440003
+                        itemName: Canon EOS R50
+                        renterId: 550e8400-e29b-41d4-a716-446655440002
+                        ownerId: 550e8400-e29b-41d4-a716-446655440001
+                        startDate: '2026-12-10'
+                        endDate: '2026-12-12'
+                        status: COMPLETED
+                        reviewedTypes:
+                          - ITEM
+                    meta:
+                      page: 1
+                      limit: 10
+                      total: 1
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /rentals/{rentalId}:
     get:
       tags:
@@ -583,6 +923,359 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags:
+        - Rentals
+      summary: Mark a rental as completed
+      description: |
+        Only the item owner can call this, after the item has been returned.
+        Allowed transitions: CONFIRMED or ACTIVE -> COMPLETED.
+        A rental must be COMPLETED before the renter can review it.
+      operationId: completeRental
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rentalId
+          in: path
+          required: true
+          description: Rental UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RentalStatusUpdate'
+            examples:
+              Complete:
+                summary: Complete the rental
+                value:
+                  status: COMPLETED
+      responses:
+        '200':
+          description: Rental completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Rental'
+              examples:
+                RentalCompleted:
+                  summary: Rental completed
+                  value:
+                    data:
+                      rentalId: 550e8400-e29b-41d4-a716-446655440005
+                      requestId: 550e8400-e29b-41d4-a716-446655440004
+                      itemId: 550e8400-e29b-41d4-a716-446655440003
+                      renterId: 550e8400-e29b-41d4-a716-446655440002
+                      ownerId: 550e8400-e29b-41d4-a716-446655440001
+                      startDate: '2026-12-10'
+                      endDate: '2026-12-12'
+                      status: COMPLETED
+        '400':
+          description: status is missing or not COMPLETED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                InvalidStatus:
+                  summary: Unsupported status value
+                  value:
+                    code: INVALID_STATUS
+                    message: status must be COMPLETED
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Rental cannot move to COMPLETED from its current status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                InvalidTransition:
+                  summary: Rental already completed or cancelled
+                  value:
+                    code: INVALID_STATUS_TRANSITION
+                    message: Cannot complete a rental with status CANCELLED
+
+  # =====================================================
+  # REVIEWS
+  # =====================================================
+
+  /rentals/{rentalId}/reviews:
+    post:
+      tags:
+        - Reviews
+      summary: Submit a review for a completed rental
+      description: |
+        Only the renter of the rental can submit a review, and only after the
+        rental is COMPLETED. reviewType ITEM reviews the rented item;
+        reviewType OWNER reviews the item's owner. Each renter can submit at
+        most one review of each type per rental.
+      operationId: createReview
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rentalId
+          in: path
+          required: true
+          description: Rental UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewCreate'
+            examples:
+              ItemReview:
+                summary: Review the rented item
+                value:
+                  reviewType: ITEM
+                  rating: 5
+                  comment: Camera in great condition, works perfectly.
+              OwnerReview:
+                summary: Review the owner
+                value:
+                  reviewType: OWNER
+                  rating: 4
+                  comment: Friendly and on time.
+      responses:
+        '201':
+          description: Review created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Review'
+              examples:
+                ReviewCreated:
+                  summary: Item review created
+                  value:
+                    data:
+                      reviewId: 550e8400-e29b-41d4-a716-446655440006
+                      rentalId: 550e8400-e29b-41d4-a716-446655440005
+                      reviewerId: 550e8400-e29b-41d4-a716-446655440002
+                      reviewerName: Nguyen Van B
+                      reviewType: ITEM
+                      targetItemId: 550e8400-e29b-41d4-a716-446655440003
+                      targetUserId: null
+                      rating: 5
+                      comment: Camera in great condition, works perfectly.
+                      createdAt: '2026-12-15T10:00:00+00:00'
+        '400':
+          description: Invalid request body or field values
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                InvalidRating:
+                  summary: Rating out of range
+                  value:
+                    code: VALIDATION_ERROR
+                    message: rating must be an integer from 1 to 5
+                InvalidType:
+                  summary: Unsupported review type
+                  value:
+                    code: VALIDATION_ERROR
+                    message: reviewType must be ITEM or OWNER
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Caller is not the renter of this rental
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                NotRenter:
+                  summary: Only the renter can review
+                  value:
+                    code: FORBIDDEN
+                    message: Only the renter of this rental can submit a review
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Rental not completed, or review already submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                RentalNotCompleted:
+                  summary: Rental is not completed yet
+                  value:
+                    code: RENTAL_NOT_COMPLETED
+                    message: Reviews can only be submitted for completed rentals
+                ReviewAlreadyExists:
+                  summary: Duplicate review
+                  value:
+                    code: REVIEW_ALREADY_EXISTS
+                    message: You have already submitted a ITEM review for this rental
+
+  /items/{itemId}/reviews:
+    get:
+      tags:
+        - Reviews
+      summary: List reviews of an item
+      description: |
+        Public endpoint. Returns ITEM reviews for the item, newest first,
+        with the total count and the average rating.
+      operationId: listItemReviews
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          description: Item UUID
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: Reviews retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Review'
+                  meta:
+                    $ref: '#/components/schemas/ReviewPagination'
+              examples:
+                ItemReviews:
+                  summary: One review on the item
+                  value:
+                    data:
+                      - reviewId: 550e8400-e29b-41d4-a716-446655440006
+                        rentalId: 550e8400-e29b-41d4-a716-446655440005
+                        reviewerId: 550e8400-e29b-41d4-a716-446655440002
+                        reviewerName: Nguyen Van B
+                        reviewType: ITEM
+                        targetItemId: 550e8400-e29b-41d4-a716-446655440003
+                        targetUserId: null
+                        rating: 5
+                        comment: Camera in great condition, works perfectly.
+                        createdAt: '2026-12-15T10:00:00+00:00'
+                    meta:
+                      page: 1
+                      limit: 10
+                      total: 1
+                      averageRating: 5.0
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{userId}/reviews:
+    get:
+      tags:
+        - Reviews
+      summary: List reviews received by an owner
+      description: |
+        Public endpoint. Returns OWNER reviews received by the user, newest
+        first, with the total count and the average rating.
+      operationId: listUserReviews
+      security: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: User UUID
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: Reviews retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Review'
+                  meta:
+                    $ref: '#/components/schemas/ReviewPagination'
+              examples:
+                OwnerReviews:
+                  summary: One review received by the owner
+                  value:
+                    data:
+                      - reviewId: 550e8400-e29b-41d4-a716-446655440007
+                        rentalId: 550e8400-e29b-41d4-a716-446655440005
+                        reviewerId: 550e8400-e29b-41d4-a716-446655440002
+                        reviewerName: Nguyen Van B
+                        reviewType: OWNER
+                        targetItemId: null
+                        targetUserId: 550e8400-e29b-41d4-a716-446655440001
+                        rating: 4
+                        comment: Friendly and on time.
+                        createdAt: '2026-12-15T10:05:00+00:00'
+                    meta:
+                      page: 1
+                      limit: 10
+                      total: 1
+                      averageRating: 4.0
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                UserNotFound:
+                  summary: User not found
+                  value:
+                    code: USER_NOT_FOUND
+                    message: User not found
 
 # =====================================================
 # COMPONENTS
@@ -698,6 +1391,7 @@ components:
         - deposit
         - status
         - createdAt
+        - images
       properties:
         itemId:
           type: string
@@ -727,6 +1421,34 @@ components:
         createdAt:
           type: string
           format: date-time
+        images:
+          type: array
+          description: Photos ordered by position; the first is the cover. Empty when the item has none.
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/ItemImage'
+
+    ItemImage:
+      type: object
+      required:
+        - imageId
+        - url
+        - position
+      properties:
+        imageId:
+          type: string
+          format: uuid
+        url:
+          type: string
+          description: |
+            Path of the photo on the API host, outside the /api/v1 prefix
+            (for example http://localhost:5000/uploads/items/<file>). It needs
+            no authentication.
+          example: /uploads/items/0b6c7d1e-2f3a-4b5c-9d6e-7f8a9b0c1d2e.jpg
+        position:
+          type: integer
+          minimum: 0
+          description: Display order, starting at 0
 
     ItemCreateRequest:
       type: object
@@ -829,6 +1551,33 @@ components:
         message:
           type: string
 
+    RentalRequestSummary:
+      allOf:
+        - $ref: '#/components/schemas/RentalRequest'
+        - type: object
+          required:
+            - itemName
+            - ownerId
+            - renterName
+            - createdAt
+            - rentalId
+          properties:
+            itemName:
+              type: string
+            ownerId:
+              type: string
+              format: uuid
+            renterName:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+            rentalId:
+              type: string
+              format: uuid
+              nullable: true
+              description: The rental created when the request was approved
+
     RentalRequestDecision:
       type: object
       required:
@@ -886,6 +1635,107 @@ components:
             - CANCELLED
 
     # -------------------------
+    # REVIEWS
+    # -------------------------
+
+    RentalSummary:
+      allOf:
+        - $ref: '#/components/schemas/Rental'
+        - type: object
+          required:
+            - itemName
+            - reviewedTypes
+          properties:
+            itemName:
+              type: string
+            reviewedTypes:
+              type: array
+              description: Review types already submitted by the caller
+              items:
+                type: string
+                enum:
+                  - ITEM
+                  - OWNER
+
+    RentalStatusUpdate:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - COMPLETED
+
+    ReviewCreate:
+      type: object
+      required:
+        - reviewType
+        - rating
+      properties:
+        reviewType:
+          type: string
+          enum:
+            - ITEM
+            - OWNER
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          maxLength: 1000
+
+    Review:
+      type: object
+      properties:
+        reviewId:
+          type: string
+          format: uuid
+        rentalId:
+          type: string
+          format: uuid
+        reviewerId:
+          type: string
+          format: uuid
+        reviewerName:
+          type: string
+        reviewType:
+          type: string
+          enum:
+            - ITEM
+            - OWNER
+        targetItemId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Set when reviewType is ITEM
+        targetUserId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Set when reviewType is OWNER
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    ReviewPagination:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            averageRating:
+              type: number
+              nullable: true
+              description: Average ITEM rating, null when there are no reviews
+
+    # -------------------------
     # COMMON
     # -------------------------
 
@@ -901,6 +1751,11 @@ components:
 
     ErrorResponse:
       type: object
+      description: |
+        Every error response uses this format, including unknown routes
+        (NOT_FOUND), wrong methods (METHOD_NOT_ALLOWED), token errors
+        (UNAUTHORIZED, INVALID_TOKEN, TOKEN_EXPIRED) and unexpected server
+        errors (INTERNAL_SERVER_ERROR).
       required:
         - code
         - message
@@ -944,10 +1799,20 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
           examples:
             AuthenticationRequired:
-              summary: Authentication required
+              summary: No access token
               value:
                 code: UNAUTHORIZED
                 message: Authentication required
+            InvalidToken:
+              summary: Malformed token or wrong signature
+              value:
+                code: INVALID_TOKEN
+                message: Access token is invalid
+            TokenExpired:
+              summary: Token has expired
+              value:
+                code: TOKEN_EXPIRED
+                message: Access token has expired
 
     Forbidden:
       description: User does not have permission to access this resource
@@ -969,6 +1834,11 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
           examples:
+            RouteNotFound:
+              summary: Unknown URL
+              value:
+                code: NOT_FOUND
+                message: Resource not found
             ItemNotFound:
               summary: Item not found
               value:

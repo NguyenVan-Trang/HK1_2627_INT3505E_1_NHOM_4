@@ -541,3 +541,186 @@ def test_get_rental_requires_user(app, sample_rental):
 
         assert status == 401
         assert result["code"] == "UNAUTHORIZED"
+
+
+# --- Date boundary and overlap rules -------------------------------------
+# sample_rental is CONFIRMED for days +5..+7 (inclusive) and is backed by a
+# PENDING request from renter_id for the same days.
+
+from backend.marketplace.modules.rental.service import dates_overlap  # noqa: E402
+
+
+def day(offset):
+    return (date.today() + timedelta(days=offset)).isoformat()
+
+
+@pytest.mark.parametrize(
+    "start1, end1, start2, end2, expected",
+    [
+        (1, 3, 3, 5, True),   # share a single boundary day (inclusive)
+        (3, 5, 1, 3, True),   # same, reversed order
+        (1, 10, 4, 5, True),  # one range contains the other
+        (2, 2, 2, 2, True),   # identical single-day ranges
+        (1, 3, 4, 6, False),  # adjacent, no shared day
+        (4, 6, 1, 3, False),  # adjacent, reversed order
+    ],
+)
+def test_dates_overlap_is_inclusive(start1, end1, start2, end2, expected):
+    base = date(2027, 1, 1)
+    as_date = lambda n: base + timedelta(days=n)  # noqa: E731
+
+    assert dates_overlap(
+        as_date(start1), as_date(end1), as_date(start2), as_date(end2)
+    ) is expected
+
+
+@pytest.mark.parametrize(
+    "start, end",
+    [
+        (7, 9),  # starts on the rental's last day
+        (3, 5),  # ends on the rental's first day
+        (4, 8),  # fully covers the rental
+    ],
+)
+def test_create_request_conflicts_when_touching_confirmed_rental(
+    app, users, sample_item, sample_rental, start, end
+):
+    with app.app_context():
+        result, status = create_rental_request(
+            users["other_user_id"],
+            {"itemId": sample_item, "startDate": day(start), "endDate": day(end)},
+        )
+
+        assert status == 409
+        assert result["code"] == "RENTAL_PERIOD_UNAVAILABLE"
+
+
+@pytest.mark.parametrize("start, end", [(8, 10), (2, 4)])
+def test_create_request_allowed_adjacent_to_confirmed_rental(
+    app, users, sample_item, sample_rental, start, end
+):
+    with app.app_context():
+        result, status = create_rental_request(
+            users["other_user_id"],
+            {"itemId": sample_item, "startDate": day(start), "endDate": day(end)},
+        )
+
+        assert status == 201
+        assert result["data"]["status"] == "PENDING"
+
+
+@pytest.mark.parametrize("rental_status", ["CANCELLED", "COMPLETED"])
+def test_create_request_ignores_inactive_rentals(
+    app, users, sample_item, sample_rental, rental_status
+):
+    with app.app_context():
+        db.session.get(Rental, sample_rental).status = rental_status
+        db.session.commit()
+
+        result, status = create_rental_request(
+            users["other_user_id"],
+            {"itemId": sample_item, "startDate": day(5), "endDate": day(7)},
+        )
+
+        assert status == 201
+
+
+def test_create_request_allows_start_today(app, users, sample_item):
+    with app.app_context():
+        result, status = create_rental_request(
+            users["renter_id"],
+            {"itemId": sample_item, "startDate": day(0), "endDate": day(1)},
+        )
+
+        assert status == 201
+        assert result["data"]["startDate"] == day(0)
+
+
+@pytest.mark.parametrize("start, end", [(3, 3), (-1, 2)])
+def test_create_request_rejects_same_day_or_past_start(
+    app, users, sample_item, start, end
+):
+    with app.app_context():
+        result, status = create_rental_request(
+            users["renter_id"],
+            {"itemId": sample_item, "startDate": day(start), "endDate": day(end)},
+        )
+
+        assert status == 400
+        assert result["code"] == "INVALID_DATE_RANGE"
+
+
+def test_pending_request_conflict_is_per_renter(
+    app, users, sample_item, sample_request
+):
+    """Another renter's pending request for the same dates must not block."""
+    with app.app_context():
+        result, status = create_rental_request(
+            users["other_user_id"],
+            {"itemId": sample_item, "startDate": day(5), "endDate": day(7)},
+        )
+
+        assert status == 201
+
+
+def test_pending_request_conflict_ignores_rejected_requests(
+    app, users, sample_item, sample_request
+):
+    with app.app_context():
+        db.session.get(RentalRequest, sample_request).status = "REJECTED"
+        db.session.commit()
+
+        result, status = create_rental_request(
+            users["renter_id"],
+            {"itemId": sample_item, "startDate": day(5), "endDate": day(7)},
+        )
+
+        assert status == 201
+
+
+def test_pending_request_conflict_on_shared_boundary_day(
+    app, users, sample_item, sample_request
+):
+    with app.app_context():
+        result, status = create_rental_request(
+            users["renter_id"],
+            {"itemId": sample_item, "startDate": day(7), "endDate": day(9)},
+        )
+
+        assert status == 409
+        assert result["code"] == "RENTAL_REQUEST_CONFLICT"
+
+
+@pytest.mark.parametrize(
+    "start, end, expected_status",
+    [(8, 10, 200), (7, 9, 409)],
+)
+def test_approve_respects_inclusive_boundary_with_confirmed_rental(
+    app, users, sample_item, sample_rental, start, end, expected_status
+):
+    with app.app_context():
+        # Insert directly so the create-time overlap check doesn't interfere.
+        pending = RentalRequest(
+            request_id=str(uuid4()),
+            asset_id=sample_item,
+            renter_id=users["other_user_id"],
+            start_date=date.today() + timedelta(days=start),
+            end_date=date.today() + timedelta(days=end),
+            status="PENDING",
+            message="",
+        )
+        db.session.add(pending)
+        db.session.commit()
+
+        result, status = decide_rental_request(
+            users["owner_id"],
+            pending.request_id,
+            {"decision": "APPROVED"},
+        )
+
+        assert status == expected_status
+        if expected_status == 409:
+            assert result["code"] == "RENTAL_PERIOD_CONFLICT"
+            assert db.session.get(RentalRequest, pending.request_id).status == "PENDING"
+        else:
+            assert result["data"]["rental"]["status"] == "CONFIRMED"

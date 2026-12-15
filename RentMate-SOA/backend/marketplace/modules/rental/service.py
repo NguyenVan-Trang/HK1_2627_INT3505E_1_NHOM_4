@@ -1,11 +1,12 @@
 ﻿import logging
-from datetime import date
+from datetime import date, timezone
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import joinedload
 
 from backend.marketplace.extensions import db
-from backend.marketplace.models import Asset, Rental, RentalRequest
+from backend.marketplace.models import Asset, Rental, RentalRequest, Review
 
 logger = logging.getLogger(__name__)
 
@@ -295,4 +296,218 @@ def get_rental(user_id, rental_id):
             "endDate": rental.end_date.isoformat(),
             "status": rental.status,
         }
+    }, 200
+
+
+# Rental statuses that may move to COMPLETED.
+COMPLETABLE_STATUSES = ("CONFIRMED", "ACTIVE")
+
+
+def update_rental_status(user_id, rental_id, data):
+    """Owner marks a rental as COMPLETED (the item has been returned)."""
+    if user_id is None:
+        return error_response(
+            "UNAUTHORIZED", "Authentication required"
+        ), 401
+
+    if not isinstance(data, dict):
+        return error_response(
+            "INVALID_REQUEST", "Request body must be a JSON object"
+        ), 400
+
+    rental = db.session.get(Rental, rental_id)
+
+    if rental is None:
+        return error_response(
+            "RENTAL_NOT_FOUND", "Rental not found"
+        ), 404
+
+    if user_id != rental.owner_id:
+        return error_response(
+            "FORBIDDEN", "Only the item owner can update this rental"
+        ), 403
+
+    if data.get("status") != "COMPLETED":
+        return error_response(
+            "INVALID_STATUS", "status must be COMPLETED"
+        ), 400
+
+    if rental.status not in COMPLETABLE_STATUSES:
+        return error_response(
+            "INVALID_STATUS_TRANSITION",
+            f"Cannot complete a rental with status {rental.status}",
+        ), 409
+
+    rental.status = "COMPLETED"
+
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Failed to complete rental")
+        raise
+
+    return get_rental(user_id, rental_id)
+
+
+def list_rentals(user_id, role, page, limit):
+    """List rentals the user takes part in, newest first.
+
+    role: "renter", "owner", or None for both.
+    """
+    if user_id is None:
+        return error_response(
+            "UNAUTHORIZED", "Authentication required"
+        ), 401
+
+    if role not in (None, "renter", "owner"):
+        return error_response(
+            "INVALID_QUERY_PARAMETER", "role must be renter or owner"
+        ), 400
+
+    if role == "renter":
+        condition = Rental.renter_id == user_id
+    elif role == "owner":
+        condition = Rental.owner_id == user_id
+    else:
+        condition = or_(
+            Rental.renter_id == user_id, Rental.owner_id == user_id
+        )
+
+    total = db.session.scalar(
+        select(func.count(Rental.rental_id)).where(condition)
+    )
+
+    rentals = db.session.scalars(
+        select(Rental)
+        .options(joinedload(Rental.asset))
+        .where(condition)
+        .order_by(Rental.created_at.desc(), Rental.rental_id)
+        .offset((page - 1) * limit)
+        .limit(limit)
+    ).all()
+
+    # Review types the caller has already submitted, so that clients know
+    # which review actions are still available.
+    reviewed_types = {}
+    for rental_id, review_type in db.session.execute(
+        select(Review.rental_id, Review.review_type).where(
+            Review.reviewer_id == user_id,
+            Review.rental_id.in_([rental.rental_id for rental in rentals]),
+        )
+    ):
+        reviewed_types.setdefault(rental_id, []).append(review_type)
+
+    return {
+        "data": [
+            {
+                "rentalId": rental.rental_id,
+                "requestId": rental.request_id,
+                "itemId": rental.asset_id,
+                "itemName": rental.asset.name,
+                "renterId": rental.renter_id,
+                "ownerId": rental.owner_id,
+                "startDate": rental.start_date.isoformat(),
+                "endDate": rental.end_date.isoformat(),
+                "status": rental.status,
+                "reviewedTypes": sorted(
+                    reviewed_types.get(rental.rental_id, [])
+                ),
+            }
+            for rental in rentals
+        ],
+        "meta": {"page": page, "limit": limit, "total": total},
+    }, 200
+
+
+REQUEST_STATUSES = ("PENDING", "APPROVED", "REJECTED")
+
+
+def _utc_isoformat(value):
+    # SQLite returns naive datetimes; they are stored in UTC.
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.isoformat()
+
+
+def list_rental_requests(user_id, role, status, page, limit):
+    """List rental requests the user sent (renter) or received (owner).
+
+    role: "renter", "owner", or None for both. status: optional filter.
+    """
+    if user_id is None:
+        return error_response(
+            "UNAUTHORIZED", "Authentication required"
+        ), 401
+
+    if role not in (None, "renter", "owner"):
+        return error_response(
+            "INVALID_QUERY_PARAMETER", "role must be renter or owner"
+        ), 400
+
+    if status is not None and status not in REQUEST_STATUSES:
+        return error_response(
+            "INVALID_QUERY_PARAMETER",
+            "status must be PENDING, APPROVED or REJECTED",
+        ), 400
+
+    sent = RentalRequest.renter_id == user_id
+    received = Asset.owner_id == user_id
+    if role == "renter":
+        condition = sent
+    elif role == "owner":
+        condition = received
+    else:
+        condition = or_(sent, received)
+
+    conditions = [condition]
+    if status is not None:
+        conditions.append(RentalRequest.status == status)
+
+    base = (
+        select(RentalRequest)
+        .join(Asset, RentalRequest.asset_id == Asset.asset_id)
+        .where(*conditions)
+    )
+
+    total = db.session.scalar(
+        select(func.count()).select_from(base.subquery())
+    )
+
+    requests = db.session.scalars(
+        base.options(
+            joinedload(RentalRequest.asset),
+            joinedload(RentalRequest.renter),
+            joinedload(RentalRequest.rental),
+        )
+        .order_by(
+            RentalRequest.created_at.desc(), RentalRequest.request_id
+        )
+        .offset((page - 1) * limit)
+        .limit(limit)
+    ).all()
+
+    return {
+        "data": [
+            {
+                "requestId": rental_request.request_id,
+                "itemId": rental_request.asset_id,
+                "itemName": rental_request.asset.name,
+                "ownerId": rental_request.asset.owner_id,
+                "renterId": rental_request.renter_id,
+                "renterName": rental_request.renter.full_name,
+                "startDate": rental_request.start_date.isoformat(),
+                "endDate": rental_request.end_date.isoformat(),
+                "status": rental_request.status,
+                "message": rental_request.message,
+                "createdAt": _utc_isoformat(rental_request.created_at),
+                "rentalId": (
+                    rental_request.rental.rental_id
+                    if rental_request.rental is not None
+                    else None
+                ),
+            }
+            for rental_request in requests
+        ],
+        "meta": {"page": page, "limit": limit, "total": total},
     }, 200
