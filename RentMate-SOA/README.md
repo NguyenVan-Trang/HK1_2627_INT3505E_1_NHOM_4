@@ -217,6 +217,9 @@ Các API nghiệp vụ sử dụng tiền tố `/api/v1`.
 | Yêu cầu thuê | POST | `/rental-requests` | Tạo yêu cầu thuê |
 | Yêu cầu thuê | PATCH | `/rental-requests/{requestId}` | Chấp nhận hoặc từ chối yêu cầu |
 | Giao dịch thuê | GET | `/rentals/{rentalId}` | Xem chi tiết giao dịch thuê |
+| Giao dịch thuê | PATCH | `/rentals/{rentalId}` | Chủ sở hữu đánh dấu giao dịch đã hoàn tất (`COMPLETED`) |
+| Đánh giá | POST | `/rentals/{rentalId}/reviews` | Người thuê đánh giá tài sản (`ITEM`) hoặc chủ sở hữu (`OWNER`) |
+| Đánh giá | GET | `/items/{itemId}/reviews` | Xem danh sách đánh giá và điểm trung bình của tài sản |
 
 ### 7.1. Xác thực
 
@@ -236,6 +239,8 @@ Hệ thống thực hiện kiểm soát quyền truy cập đối với các tha
 - Chỉ chủ sở hữu tài sản mới được cập nhật hoặc ngừng cung cấp tài sản của mình.
 - Chỉ chủ sở hữu tài sản mới được chấp nhận hoặc từ chối yêu cầu thuê.
 - Chỉ người thuê hoặc chủ sở hữu tài sản mới được xem thông tin giao dịch thuê tương ứng.
+- Chỉ chủ sở hữu tài sản mới được đánh dấu giao dịch thuê là đã hoàn tất.
+- Chỉ người thuê mới được gửi đánh giá, và chỉ khi giao dịch đã hoàn tất (`COMPLETED`). Mỗi giao dịch, người thuê gửi tối đa một đánh giá cho mỗi loại (`ITEM`, `OWNER`); điểm từ 1 đến 5.
 
 ## 8. Tài liệu API
 
@@ -350,6 +355,8 @@ Một giao dịch thuê tài sản điển hình diễn ra như sau:
 5. Chủ sở hữu xem xét và chấp nhận hoặc từ chối yêu cầu.
 6. Nếu yêu cầu được chấp nhận, hệ thống tạo bản ghi giao dịch thuê.
 7. Người thuê và chủ sở hữu có thể xem thông tin giao dịch theo quyền được cấp.
+8. Sau khi nhận lại đồ, chủ sở hữu đánh dấu giao dịch là đã hoàn tất.
+9. Người thuê gửi đánh giá cho tài sản và cho chủ sở hữu; đánh giá tài sản được hiển thị công khai kèm điểm trung bình.
 
 ## 12. Một số lưu ý
 

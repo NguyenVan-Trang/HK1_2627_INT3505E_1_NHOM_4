@@ -7,6 +7,7 @@ from backend.marketplace.extensions import db, migrate, jwt
 from backend.marketplace.modules.catalog import catalog_api
 from backend.marketplace.modules.auth import auth_api
 from backend.marketplace.modules.rental import rental_api
+from backend.marketplace.modules.review import review_api
 from backend.marketplace.seed_data import seed_marketplace
 
 
@@ -73,6 +74,7 @@ def create_app(test_config=None):
     flask_app.register_blueprint(catalog_api)
     flask_app.register_blueprint(auth_api)
     flask_app.register_blueprint(rental_api)
+    flask_app.register_blueprint(review_api)
 
     @flask_app.cli.command("seed-data")
     def seed_data_command():

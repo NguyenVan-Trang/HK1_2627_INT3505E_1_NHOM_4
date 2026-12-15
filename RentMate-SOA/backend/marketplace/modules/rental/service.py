@@ -296,3 +296,54 @@ def get_rental(user_id, rental_id):
             "status": rental.status,
         }
     }, 200
+
+
+# Rental statuses that may move to COMPLETED.
+COMPLETABLE_STATUSES = ("CONFIRMED", "ACTIVE")
+
+
+def update_rental_status(user_id, rental_id, data):
+    """Owner marks a rental as COMPLETED (the item has been returned)."""
+    if user_id is None:
+        return error_response(
+            "UNAUTHORIZED", "Authentication required"
+        ), 401
+
+    if not isinstance(data, dict):
+        return error_response(
+            "INVALID_REQUEST", "Request body must be a JSON object"
+        ), 400
+
+    rental = db.session.get(Rental, rental_id)
+
+    if rental is None:
+        return error_response(
+            "RENTAL_NOT_FOUND", "Rental not found"
+        ), 404
+
+    if user_id != rental.owner_id:
+        return error_response(
+            "FORBIDDEN", "Only the item owner can update this rental"
+        ), 403
+
+    if data.get("status") != "COMPLETED":
+        return error_response(
+            "INVALID_STATUS", "status must be COMPLETED"
+        ), 400
+
+    if rental.status not in COMPLETABLE_STATUSES:
+        return error_response(
+            "INVALID_STATUS_TRANSITION",
+            f"Cannot complete a rental with status {rental.status}",
+        ), 409
+
+    rental.status = "COMPLETED"
+
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Failed to complete rental")
+        raise
+
+    return get_rental(user_id, rental_id)

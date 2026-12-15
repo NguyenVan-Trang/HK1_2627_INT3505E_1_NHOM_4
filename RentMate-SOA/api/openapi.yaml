@@ -19,6 +19,8 @@ tags:
     description: Rental request management
   - name: Rentals
     description: Rental transaction management
+  - name: Reviews
+    description: Reviews submitted after a completed rental
 
 paths:
   # =====================================================
@@ -584,6 +586,279 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+    patch:
+      tags:
+        - Rentals
+      summary: Mark a rental as completed
+      description: |
+        Only the item owner can call this, after the item has been returned.
+        Allowed transitions: CONFIRMED or ACTIVE -> COMPLETED.
+        A rental must be COMPLETED before the renter can review it.
+      operationId: completeRental
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rentalId
+          in: path
+          required: true
+          description: Rental UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RentalStatusUpdate'
+            examples:
+              Complete:
+                summary: Complete the rental
+                value:
+                  status: COMPLETED
+      responses:
+        '200':
+          description: Rental completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Rental'
+              examples:
+                RentalCompleted:
+                  summary: Rental completed
+                  value:
+                    data:
+                      rentalId: 550e8400-e29b-41d4-a716-446655440005
+                      requestId: 550e8400-e29b-41d4-a716-446655440004
+                      itemId: 550e8400-e29b-41d4-a716-446655440003
+                      renterId: 550e8400-e29b-41d4-a716-446655440002
+                      ownerId: 550e8400-e29b-41d4-a716-446655440001
+                      startDate: '2026-12-10'
+                      endDate: '2026-12-12'
+                      status: COMPLETED
+        '400':
+          description: status is missing or not COMPLETED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                InvalidStatus:
+                  summary: Unsupported status value
+                  value:
+                    code: INVALID_STATUS
+                    message: status must be COMPLETED
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Rental cannot move to COMPLETED from its current status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                InvalidTransition:
+                  summary: Rental already completed or cancelled
+                  value:
+                    code: INVALID_STATUS_TRANSITION
+                    message: Cannot complete a rental with status CANCELLED
+
+  # =====================================================
+  # REVIEWS
+  # =====================================================
+
+  /rentals/{rentalId}/reviews:
+    post:
+      tags:
+        - Reviews
+      summary: Submit a review for a completed rental
+      description: |
+        Only the renter of the rental can submit a review, and only after the
+        rental is COMPLETED. reviewType ITEM reviews the rented item;
+        reviewType OWNER reviews the item's owner. Each renter can submit at
+        most one review of each type per rental.
+      operationId: createReview
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rentalId
+          in: path
+          required: true
+          description: Rental UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewCreate'
+            examples:
+              ItemReview:
+                summary: Review the rented item
+                value:
+                  reviewType: ITEM
+                  rating: 5
+                  comment: Camera in great condition, works perfectly.
+              OwnerReview:
+                summary: Review the owner
+                value:
+                  reviewType: OWNER
+                  rating: 4
+                  comment: Friendly and on time.
+      responses:
+        '201':
+          description: Review created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Review'
+              examples:
+                ReviewCreated:
+                  summary: Item review created
+                  value:
+                    data:
+                      reviewId: 550e8400-e29b-41d4-a716-446655440006
+                      rentalId: 550e8400-e29b-41d4-a716-446655440005
+                      reviewerId: 550e8400-e29b-41d4-a716-446655440002
+                      reviewerName: Nguyen Van B
+                      reviewType: ITEM
+                      targetItemId: 550e8400-e29b-41d4-a716-446655440003
+                      targetUserId: null
+                      rating: 5
+                      comment: Camera in great condition, works perfectly.
+                      createdAt: '2026-12-15T10:00:00+00:00'
+        '400':
+          description: Invalid request body or field values
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                InvalidRating:
+                  summary: Rating out of range
+                  value:
+                    code: VALIDATION_ERROR
+                    message: rating must be an integer from 1 to 5
+                InvalidType:
+                  summary: Unsupported review type
+                  value:
+                    code: VALIDATION_ERROR
+                    message: reviewType must be ITEM or OWNER
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Caller is not the renter of this rental
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                NotRenter:
+                  summary: Only the renter can review
+                  value:
+                    code: FORBIDDEN
+                    message: Only the renter of this rental can submit a review
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Rental not completed, or review already submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                RentalNotCompleted:
+                  summary: Rental is not completed yet
+                  value:
+                    code: RENTAL_NOT_COMPLETED
+                    message: Reviews can only be submitted for completed rentals
+                ReviewAlreadyExists:
+                  summary: Duplicate review
+                  value:
+                    code: REVIEW_ALREADY_EXISTS
+                    message: You have already submitted a ITEM review for this rental
+
+  /items/{itemId}/reviews:
+    get:
+      tags:
+        - Reviews
+      summary: List reviews of an item
+      description: |
+        Public endpoint. Returns ITEM reviews for the item, newest first,
+        with the total count and the average rating.
+      operationId: listItemReviews
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          description: Item UUID
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: Reviews retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Review'
+                  meta:
+                    $ref: '#/components/schemas/ReviewPagination'
+              examples:
+                ItemReviews:
+                  summary: One review on the item
+                  value:
+                    data:
+                      - reviewId: 550e8400-e29b-41d4-a716-446655440006
+                        rentalId: 550e8400-e29b-41d4-a716-446655440005
+                        reviewerId: 550e8400-e29b-41d4-a716-446655440002
+                        reviewerName: Nguyen Van B
+                        reviewType: ITEM
+                        targetItemId: 550e8400-e29b-41d4-a716-446655440003
+                        targetUserId: null
+                        rating: 5
+                        comment: Camera in great condition, works perfectly.
+                        createdAt: '2026-12-15T10:00:00+00:00'
+                    meta:
+                      page: 1
+                      limit: 10
+                      total: 1
+                      averageRating: 5.0
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
 # =====================================================
 # COMPONENTS
 # =====================================================
@@ -884,6 +1159,88 @@ components:
             - ACTIVE
             - COMPLETED
             - CANCELLED
+
+    # -------------------------
+    # REVIEWS
+    # -------------------------
+
+    RentalStatusUpdate:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - COMPLETED
+
+    ReviewCreate:
+      type: object
+      required:
+        - reviewType
+        - rating
+      properties:
+        reviewType:
+          type: string
+          enum:
+            - ITEM
+            - OWNER
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          maxLength: 1000
+
+    Review:
+      type: object
+      properties:
+        reviewId:
+          type: string
+          format: uuid
+        rentalId:
+          type: string
+          format: uuid
+        reviewerId:
+          type: string
+          format: uuid
+        reviewerName:
+          type: string
+        reviewType:
+          type: string
+          enum:
+            - ITEM
+            - OWNER
+        targetItemId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Set when reviewType is ITEM
+        targetUserId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Set when reviewType is OWNER
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    ReviewPagination:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            averageRating:
+              type: number
+              nullable: true
+              description: Average ITEM rating, null when there are no reviews
 
     # -------------------------
     # COMMON

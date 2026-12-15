@@ -39,3 +39,14 @@ def get_rental(rental_id):
         rental_id,
     )
     return jsonify(result), status
+
+
+@rental_api.route("/api/v1/rentals/<rental_id>", methods=["PATCH"])
+@jwt_required()
+def update_rental_status(rental_id):
+    result, status = service.update_rental_status(
+        get_jwt_identity(),
+        rental_id,
+        request.get_json(silent=True),
+    )
+    return jsonify(result), status
