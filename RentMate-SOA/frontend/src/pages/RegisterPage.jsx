@@ -2,22 +2,19 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
 import { errorText } from "../api.js";
+import { useTitle, useToast } from "../ui.jsx";
+import AuthShell from "./AuthShell.jsx";
 
 export default function RegisterPage() {
+  useTitle("Tạo tài khoản");
   const { register } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({
-    fullName: "",
-    email: "",
-    phone: "",
-    password: "",
-  });
+  const toast = useToast();
+  const [form, setForm] = useState({ fullName: "", email: "", phone: "", password: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  function update(field) {
-    return (event) => setForm({ ...form, [field]: event.target.value });
-  }
+  const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
 
   async function submit(event) {
     event.preventDefault();
@@ -27,6 +24,7 @@ export default function RegisterPage() {
     if (!payload.phone.trim()) delete payload.phone;
     try {
       await register(payload);
+      toast("Đã tạo tài khoản");
       navigate("/", { replace: true });
     } catch (err) {
       setError(errorText(err));
@@ -36,40 +34,34 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="auth-card">
-      <h1>Tạo tài khoản</h1>
-      <p className="muted">Một tài khoản vừa thuê được đồ, vừa đăng được đồ cho thuê.</p>
+    <AuthShell
+      title="Tạo tài khoản"
+      lead="Miễn phí. Bạn có thể vừa thuê đồ vừa cho thuê đồ."
+      footer={<>Đã có tài khoản? <Link to="/login">Đăng nhập</Link></>}
+    >
       <form onSubmit={submit} className="form">
         <label>
           Họ và tên
-          <input value={form.fullName} onChange={update("fullName")} required autoFocus />
+          <input value={form.fullName} onChange={update("fullName")} autoComplete="name" required autoFocus />
         </label>
         <label>
           Email
-          <input type="email" value={form.email} onChange={update("email")} required />
+          <input type="email" value={form.email} onChange={update("email")} autoComplete="email" required />
         </label>
         <label>
-          Số điện thoại (không bắt buộc)
-          <input value={form.phone} onChange={update("phone")} />
+          Số điện thoại <span className="opt">không bắt buộc</span>
+          <input value={form.phone} onChange={update("phone")} autoComplete="tel" />
         </label>
         <label>
-          Mật khẩu (ít nhất 8 ký tự)
-          <input
-            type="password"
-            value={form.password}
-            onChange={update("password")}
-            minLength={8}
-            required
-          />
+          Mật khẩu
+          <input type="password" value={form.password} onChange={update("password")} minLength={8} autoComplete="new-password" required />
+          <span className="hint">Tối thiểu 8 ký tự</span>
         </label>
         {error && <div className="alert alert-error">{error}</div>}
-        <button className="btn btn-primary" disabled={busy}>
-          {busy ? "Đang tạo..." : "Đăng ký"}
+        <button className="btn btn-primary btn-block" disabled={busy}>
+          {busy ? "Đang tạo..." : "Tạo tài khoản"}
         </button>
       </form>
-      <p className="muted">
-        Đã có tài khoản? <Link to="/login">Đăng nhập</Link>
-      </p>
-    </div>
+    </AuthShell>
   );
 }
