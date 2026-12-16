@@ -10,6 +10,7 @@ from backend.marketplace.modules.catalog.images import media_api
 from backend.marketplace.modules.auth import auth_api
 from backend.marketplace.modules.rental import rental_api
 from backend.marketplace.modules.review import review_api
+from backend.marketplace.observability import init_observability
 from backend.marketplace.seed_data import seed_marketplace
 
 
@@ -79,6 +80,7 @@ def create_app(test_config=None):
 
     CORS(flask_app)
     register_error_handlers(flask_app)
+    init_observability(flask_app)
 
     flask_app.register_blueprint(legacy_api)
     flask_app.register_blueprint(catalog_api)
