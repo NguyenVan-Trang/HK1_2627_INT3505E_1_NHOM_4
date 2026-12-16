@@ -351,3 +351,38 @@ textarea { resize: vertical; }
 .photo-add { aspect-ratio: 1; border: 1.5px dashed var(--ink-3); border-radius: 10px; background: var(--surface); color: var(--ink-2); font: 500 0.85rem var(--body); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .photo-add span { font-size: 1.7rem; line-height: 1; }
 .photo-add:hover { border-color: var(--cobalt); color: var(--cobalt); }
+
+/* Lịch chọn ngày, yêu thích, hồ sơ, huy hiệu */
+.cal { border: 1.5px solid var(--line); border-radius: var(--r-md); padding: 12px; display: grid; gap: 8px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; }
+.icon-btn-light { background: none; border: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--ink); }
+.icon-btn-light:hover:not(:disabled) { background: var(--paper); }
+.icon-btn-light:disabled { opacity: 0.3; cursor: default; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.cal-week span { text-align: center; font-size: 0.75rem; color: var(--ink-3); font-weight: 600; padding: 2px 0; }
+.cal-day { aspect-ratio: 1; border: 0; background: none; border-radius: 8px; font: 500 0.88rem var(--body); color: var(--ink); cursor: pointer; }
+.cal-day:hover:not(:disabled) { background: var(--paper); }
+.cal-day.today { box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.cal-day:disabled { cursor: not-allowed; color: #b4bcc9; }
+.cal-day.booked { background: repeating-linear-gradient(135deg, #f3d9d6 0 4px, #fbeceb 4px 8px); color: #a8564f; text-decoration: line-through; }
+.cal-day.inside { background: #dfe5ff; border-radius: 0; }
+.cal-day.edge { background: var(--cobalt); color: #fff; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.78rem; color: var(--ink-3); }
+.cal-legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.dot-free { background: #fff; border: 1.5px solid var(--line); }
+.dot-booked { background: #f3d9d6; }
+.dot-pick { background: var(--cobalt); }
+.picked { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--paper); border-radius: var(--r-sm); padding: 10px 14px; }
+.picked span { display: grid; }
+.picked small { color: var(--ink-3); font-size: 0.75rem; }
+.heart { position: absolute; top: 18px; right: 18px; z-index: 3; width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.92); color: var(--ink-2); display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 8px rgba(14, 26, 43, 0.18); }
+.heart:hover { color: var(--red); }
+.heart.on { color: var(--red); }
+.heart.on svg { fill: currentColor; }
+.heart-inline { position: static; box-shadow: none; border: 1.5px solid var(--line); background: var(--surface); width: 36px; height: 36px; }
+.head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--sun); color: var(--ink); font-size: 0.75rem; font-weight: 700; display: inline-grid; place-items: center; }
+.nav a.active .badge { background: var(--cobalt); color: #fff; }
+.profile-head { display: flex; align-items: center; gap: 18px; margin-bottom: 28px; }
+.avatar-lg { width: 72px; height: 72px; font-size: 1.6rem; }
+.section-title { margin: 26px 0 14px; }
