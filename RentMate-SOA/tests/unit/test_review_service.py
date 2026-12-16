@@ -382,7 +382,7 @@ def test_only_owner_can_complete_rental(app, users, confirmed_rental, who):
         assert result["code"] == "FORBIDDEN"
 
 
-@pytest.mark.parametrize("data", [{}, {"status": "CANCELLED"}, {"status": 1}])
+@pytest.mark.parametrize("data", [{}, {"status": "PENDING"}, {"status": 1}])
 def test_complete_rental_rejects_other_status_values(
     app, users, confirmed_rental, data
 ):

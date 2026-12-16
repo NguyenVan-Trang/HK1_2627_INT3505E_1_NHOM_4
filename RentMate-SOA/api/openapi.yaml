@@ -394,6 +394,63 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /items/{itemId}/availability:
+    get:
+      tags:
+        - Rentals
+      summary: Date ranges when an item is already rented out
+      description: Public. Lists CONFIRMED and ACTIVE rentals that have not ended yet, so clients can disable those dates.
+      operationId: getItemAvailability
+      security: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Unavailable date ranges (inclusive)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      itemId:
+                        type: string
+                        format: uuid
+                      unavailable:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            startDate:
+                              type: string
+                              format: date
+                            endDate:
+                              type: string
+                              format: date
+              examples:
+                Booked:
+                  value:
+                    data:
+                      itemId: 550e8400-e29b-41d4-a716-446655440003
+                      unavailable:
+                        - startDate: '2026-12-20'
+                          endDate: '2026-12-22'
+        '400':
+          description: itemId is not a valid UUID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /items/{itemId}/images:
     parameters:
       - name: itemId
@@ -927,12 +984,15 @@ paths:
     patch:
       tags:
         - Rentals
-      summary: Mark a rental as completed
+      summary: Change the status of a rental (hand over, complete, cancel)
       description: |
-        Only the item owner can call this, after the item has been returned.
-        Allowed transitions: CONFIRMED or ACTIVE -> COMPLETED.
+        Allowed transitions:
+        - CONFIRMED -> ACTIVE (hand over): item owner only.
+        - CONFIRMED or ACTIVE -> COMPLETED (item returned): item owner only.
+        - CONFIRMED -> CANCELLED: item owner or renter, before hand-over. Cancelling frees the dates.
+
         A rental must be COMPLETED before the renter can review it.
-      operationId: completeRental
+      operationId: updateRentalStatus
       security:
         - bearerAuth: []
       parameters:
@@ -978,7 +1038,7 @@ paths:
                       endDate: '2026-12-12'
                       status: COMPLETED
         '400':
-          description: status is missing or not COMPLETED
+          description: status is missing or not one of ACTIVE, COMPLETED, CANCELLED
           content:
             application/json:
               schema:
@@ -988,7 +1048,7 @@ paths:
                   summary: Unsupported status value
                   value:
                     code: INVALID_STATUS
-                    message: status must be COMPLETED
+                    message: status must be ACTIVE, COMPLETED or CANCELLED
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -996,7 +1056,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Rental cannot move to COMPLETED from its current status
+          description: Rental cannot move to that status from its current status
           content:
             application/json:
               schema:
@@ -1006,7 +1066,7 @@ paths:
                   summary: Rental already completed or cancelled
                   value:
                     code: INVALID_STATUS_TRANSITION
-                    message: Cannot complete a rental with status CANCELLED
+                    message: Cannot change a rental with status CANCELLED to COMPLETED
 
   # =====================================================
   # REVIEWS
@@ -1665,7 +1725,9 @@ components:
         status:
           type: string
           enum:
+            - ACTIVE
             - COMPLETED
+            - CANCELLED
 
     ReviewCreate:
       type: object

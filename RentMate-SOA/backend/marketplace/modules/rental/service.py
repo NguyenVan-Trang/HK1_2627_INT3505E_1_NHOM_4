@@ -299,12 +299,20 @@ def get_rental(user_id, rental_id):
     }, 200
 
 
-# Rental statuses that may move to COMPLETED.
-COMPLETABLE_STATUSES = ("CONFIRMED", "ACTIVE")
+# target status -> (statuses it may start from, who may do it)
+RENTAL_TRANSITIONS = {
+    "ACTIVE": (("CONFIRMED",), "owner"),
+    "COMPLETED": (("CONFIRMED", "ACTIVE"), "owner"),
+    "CANCELLED": (("CONFIRMED",), "participant"),
+}
 
 
 def update_rental_status(user_id, rental_id, data):
-    """Owner marks a rental as COMPLETED (the item has been returned)."""
+    """Move a rental forward.
+
+    ACTIVE (hand over) and COMPLETED (returned) are done by the owner;
+    CANCELLED can be done by the owner or the renter before hand-over.
+    """
     if user_id is None:
         return error_response(
             "UNAUTHORIZED", "Authentication required"
@@ -322,32 +330,77 @@ def update_rental_status(user_id, rental_id, data):
             "RENTAL_NOT_FOUND", "Rental not found"
         ), 404
 
-    if user_id != rental.owner_id:
+    if user_id not in (rental.owner_id, rental.renter_id):
+        return error_response(
+            "FORBIDDEN", "Only the item owner or the renter can update this rental"
+        ), 403
+
+    target = data.get("status")
+
+    if target not in RENTAL_TRANSITIONS:
+        return error_response(
+            "INVALID_STATUS", "status must be ACTIVE, COMPLETED or CANCELLED"
+        ), 400
+
+    allowed_from, actor = RENTAL_TRANSITIONS[target]
+
+    if actor == "owner" and user_id != rental.owner_id:
         return error_response(
             "FORBIDDEN", "Only the item owner can update this rental"
         ), 403
 
-    if data.get("status") != "COMPLETED":
-        return error_response(
-            "INVALID_STATUS", "status must be COMPLETED"
-        ), 400
-
-    if rental.status not in COMPLETABLE_STATUSES:
+    if rental.status not in allowed_from:
         return error_response(
             "INVALID_STATUS_TRANSITION",
-            f"Cannot complete a rental with status {rental.status}",
+            f"Cannot change a rental with status {rental.status} to {target}",
         ), 409
 
-    rental.status = "COMPLETED"
+    rental.status = target
 
     try:
         db.session.commit()
     except Exception:
         db.session.rollback()
-        logger.exception("Failed to complete rental")
+        logger.exception("Failed to update rental status")
         raise
 
     return get_rental(user_id, rental_id)
+
+
+def get_item_availability(item_id):
+    """Public: date ranges during which the item is already rented out."""
+    if not is_valid_uuid(item_id):
+        return error_response(
+            "INVALID_ITEM_ID", "itemId must be a valid UUID"
+        ), 400
+
+    item = db.session.get(Asset, item_id)
+
+    if item is None or item.status != "ACTIVE":
+        return error_response("ITEM_NOT_FOUND", "Item not found"), 404
+
+    rentals = db.session.scalars(
+        select(Rental)
+        .where(
+            Rental.asset_id == item_id,
+            Rental.status.in_(["CONFIRMED", "ACTIVE"]),
+            Rental.end_date >= date.today(),
+        )
+        .order_by(Rental.start_date)
+    ).all()
+
+    return {
+        "data": {
+            "itemId": item_id,
+            "unavailable": [
+                {
+                    "startDate": r.start_date.isoformat(),
+                    "endDate": r.end_date.isoformat(),
+                }
+                for r in rentals
+            ],
+        }
+    }, 200
 
 
 def list_rentals(user_id, role, page, limit):
