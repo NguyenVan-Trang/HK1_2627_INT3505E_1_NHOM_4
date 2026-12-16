@@ -52,6 +52,12 @@ def update_rental_status(rental_id):
     return jsonify(result), status
 
 
+@rental_api.route("/api/v1/items/<item_id>/availability", methods=["GET"])
+def get_item_availability(item_id):
+    result, status = service.get_item_availability(item_id)
+    return jsonify(result), status
+
+
 def _page_args():
     """Return (page, limit, None) or (None, None, error response)."""
     try:
