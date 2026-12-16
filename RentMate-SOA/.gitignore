@@ -18,3 +18,7 @@ venv/
 .env
 # Uploaded item photos (local storage)
 backend/uploads/
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
