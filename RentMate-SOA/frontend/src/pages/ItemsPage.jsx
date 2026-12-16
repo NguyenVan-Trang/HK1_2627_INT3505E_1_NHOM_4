@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, CATEGORIES, errorText, formatPrice } from "../api.js";
-import { CategoryArt, Empty, Icon, ItemArt, Skeleton, categoryLabel, useTitle } from "../ui.jsx";
+import { CategoryArt, Empty, HeartButton, Icon, ItemArt, Skeleton, categoryLabel, useTitle } from "../ui.jsx";
 
 const SORTS = {
   "": "Mặc định",
@@ -14,6 +14,7 @@ export function ItemCard({ item }) {
   return (
     <Link to={`/items/${item.itemId}`} className="tag-card">
       <ItemArt item={item} />
+      <HeartButton itemId={item.itemId} />
       <div className="tag-body">
         <span className="tag-cat">{categoryLabel(item.category)}</span>
         <h3>{item.name}</h3>

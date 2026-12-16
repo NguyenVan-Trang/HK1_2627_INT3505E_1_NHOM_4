@@ -27,6 +27,8 @@ const P = {
   edit: <><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></>,
   trash: <><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" /></>,
   grid: <><rect x="4" y="4" width="6.5" height="6.5" rx="1.2" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2" /></>,
+  heart: <path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z" />,
+  chevron: <path d="m9 6 6 6-6 6" />,
   logout: <><path d="M9.5 4.5h-4a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H9.5" /></>,
 };
 
@@ -174,5 +176,58 @@ export function Brand({ light = false }) {
       </svg>
       RentMate
     </span>
+  );
+}
+
+const FAV_KEY = "rentmate.favorites";
+const readFavs = () => {
+  try {
+    return JSON.parse(localStorage.getItem(FAV_KEY)) || [];
+  } catch {
+    return [];
+  }
+};
+
+export function useFavorites() {
+  const [ids, setIds] = useState(readFavs);
+  useEffect(() => {
+    const sync = () => setIds(readFavs());
+    window.addEventListener("rentmate:favorites", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("rentmate:favorites", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  const toggle = useCallback((id) => {
+    const current = readFavs();
+    const next = current.includes(id) ? current.filter((x) => x !== id) : [id, ...current];
+    try {
+      localStorage.setItem(FAV_KEY, JSON.stringify(next));
+    } catch {
+      return;
+    }
+    window.dispatchEvent(new Event("rentmate:favorites"));
+  }, []);
+  return { ids, has: (id) => ids.includes(id), toggle };
+}
+
+export function HeartButton({ itemId, className = "" }) {
+  const { has, toggle } = useFavorites();
+  const on = has(itemId);
+  return (
+    <button
+      type="button"
+      className={`heart ${on ? "on" : ""} ${className}`}
+      aria-pressed={on}
+      aria-label={on ? "Bỏ khỏi yêu thích" : "Thêm vào yêu thích"}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggle(itemId);
+      }}
+    >
+      <Icon name="heart" size={20} />
+    </button>
   );
 }

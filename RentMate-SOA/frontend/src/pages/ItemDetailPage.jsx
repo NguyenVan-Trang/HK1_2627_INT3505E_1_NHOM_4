@@ -4,7 +4,8 @@ import { api, errorText, formatPrice } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { ItemGallery } from "../components/ItemImages.jsx";
 import { ItemReviews, OwnerRating } from "../components/Reviews.jsx";
-import { CategoryArt, Icon, Skeleton, categoryLabel, useTitle, useToast } from "../ui.jsx";
+import RangeCalendar, { isBooked } from "../components/RangeCalendar.jsx";
+import { CategoryArt, HeartButton, Icon, Skeleton, categoryLabel, useTitle, useToast } from "../ui.jsx";
 
 const pad = (n) => String(n).padStart(2, "0");
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -26,6 +27,7 @@ export default function ItemDetailPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const [unavailable, setUnavailable] = useState([]);
   useTitle(item?.name);
 
   useEffect(() => {
@@ -34,6 +36,17 @@ export default function ItemDetailPage() {
       .getItem(itemId)
       .then((result) => active && setItem(result.data))
       .catch((err) => active && setLoadError(errorText(err)));
+    return () => {
+      active = false;
+    };
+  }, [itemId]);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getAvailability(itemId)
+      .then((r) => active && setUnavailable(r.data.unavailable))
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -97,8 +110,15 @@ export default function ItemDetailPage() {
   const rent = days * item.pricePerDay;
 
   function preset(n) {
-    const start = form.startDate || today();
-    setForm({ ...form, startDate: start, endDate: addDays(start, n) });
+    let start = form.startDate || today();
+    while (isBooked(start, unavailable)) start = addDays(start, 1);
+    const end = addDays(start, n);
+    if (unavailable.some((r) => start <= r.endDate && r.startDate <= end)) {
+      setError("Khoảng ngày này có ngày đã có người thuê. Hãy chọn ngày khác trên lịch.");
+      return;
+    }
+    setError("");
+    setForm({ ...form, startDate: start, endDate: end });
   }
 
   return (
@@ -114,7 +134,10 @@ export default function ItemDetailPage() {
             <CategoryArt category={item.category} size="lg" />
           )}
           <div className="detail-head">
-            <span className="tag-cat">{categoryLabel(item.category)}</span>
+            <div className="head-row">
+              <span className="tag-cat">{categoryLabel(item.category)}</span>
+              <HeartButton itemId={item.itemId} className="heart-inline" />
+            </div>
             <h1>{item.name}</h1>
             <p className="detail-desc">{item.description || "Chủ đồ chưa thêm mô tả."}</p>
           </div>
@@ -134,7 +157,8 @@ export default function ItemDetailPage() {
             <div>
               <dt>Đánh giá chủ đồ</dt>
               <dd>
-                <OwnerRating ownerId={item.ownerId} />
+                <OwnerRating ownerId={item.ownerId} />{" "}
+                <Link to={`/users/${item.ownerId}`}>Xem hồ sơ</Link>
               </dd>
             </div>
           </dl>
@@ -182,15 +206,25 @@ export default function ItemDetailPage() {
               <div className="book-price">
                 <strong>{formatPrice(item.pricePerDay)}</strong> <span>/ ngày</span>
               </div>
-              <div className="dates">
-                <label>
-                  Nhận đồ
-                  <input type="date" min={today()} value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required />
-                </label>
-                <label>
-                  Trả đồ
-                  <input type="date" min={form.startDate || today()} value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} required />
-                </label>
+              <RangeCalendar
+                unavailable={unavailable}
+                start={form.startDate}
+                end={form.endDate}
+                onChange={(startDate, endDate) => {
+                  setError("");
+                  setForm({ ...form, startDate, endDate });
+                }}
+              />
+              <div className="picked" aria-live="polite">
+                <span>
+                  <small>Nhận đồ</small>
+                  <b>{form.startDate ? new Date(form.startDate).toLocaleDateString("vi-VN") : "Chọn ngày"}</b>
+                </span>
+                <Icon name="arrow" size={16} />
+                <span>
+                  <small>Trả đồ</small>
+                  <b>{form.endDate ? new Date(form.endDate).toLocaleDateString("vi-VN") : "Chọn ngày"}</b>
+                </span>
               </div>
               <div className="presets">
                 {[1, 3, 7].map((n) => (
@@ -222,7 +256,7 @@ export default function ItemDetailPage() {
                 </div>
               )}
               {error && <div className="alert alert-error">{error}</div>}
-              <button className="btn btn-primary btn-block" disabled={busy}>
+              <button className="btn btn-primary btn-block" disabled={busy || !form.startDate || !form.endDate}>
                 {busy ? "Đang gửi..." : "Gửi yêu cầu thuê"}
               </button>
               <p className="muted small">Bạn chưa bị tính tiền. Chủ đồ sẽ duyệt hoặc từ chối yêu cầu.</p>

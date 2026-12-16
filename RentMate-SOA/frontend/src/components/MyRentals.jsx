@@ -36,6 +36,22 @@ export default function MyRentals({ user, token, refreshKey }) {
     };
   }, [token, page, reloads, refreshKey]);
 
+  async function changeStatus(rental, status, confirmText, doneText) {
+    if (!window.confirm(confirmText)) return;
+    setError("");
+    setNotice("");
+    setCompleting(rental.rentalId);
+    try {
+      await api.updateRentalStatus(rental.rentalId, status, token);
+      setNotice(doneText);
+      setReloads((n) => n + 1);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setCompleting("");
+    }
+  }
+
   async function complete(rental) {
     if (!window.confirm("Xác nhận đã nhận lại đồ và hoàn tất giao dịch này?")) return;
     setError("");
@@ -75,6 +91,8 @@ export default function MyRentals({ user, token, refreshKey }) {
             const isOwner = rental.ownerId === user.userId;
             const canComplete =
               isOwner && ["CONFIRMED", "ACTIVE"].includes(rental.status);
+            const canHandOver = isOwner && rental.status === "CONFIRMED";
+            const canCancel = rental.status === "CONFIRMED";
             const canReview = !isOwner && rental.status === "COMPLETED";
             const formType =
               openForm?.rentalId === rental.rentalId ? openForm.type : null;
@@ -88,8 +106,25 @@ export default function MyRentals({ user, token, refreshKey }) {
                     {rental.startDate} → {rental.endDate} ·{" "}
                     {isOwner ? "Bạn cho thuê" : "Bạn thuê"}
                   </div>
-                  {canComplete && (
+                  {(canComplete || canCancel) && (
                     <div className="actions">
+                      {canHandOver && (
+                        <button
+                          className="btn btn-primary"
+                          disabled={completing === rental.rentalId}
+                          onClick={() =>
+                            changeStatus(
+                              rental,
+                              "ACTIVE",
+                              "Xác nhận đã bàn giao đồ cho người thuê?",
+                              "Đã ghi nhận bàn giao. Giao dịch chuyển sang Đang thuê."
+                            )
+                          }
+                        >
+                          Bàn giao đồ
+                        </button>
+                      )}
+                      {canComplete && (
                       <button
                         className="btn btn-primary"
                         disabled={completing === rental.rentalId}
@@ -97,6 +132,23 @@ export default function MyRentals({ user, token, refreshKey }) {
                       >
                         Hoàn tất giao dịch
                       </button>
+                      )}
+                      {canCancel && (
+                        <button
+                          className="btn btn-danger"
+                          disabled={completing === rental.rentalId}
+                          onClick={() =>
+                            changeStatus(
+                              rental,
+                              "CANCELLED",
+                              "Hủy giao dịch này? Ngày thuê sẽ được trả lại cho người khác.",
+                              "Đã hủy giao dịch."
+                            )
+                          }
+                        >
+                          Hủy giao dịch
+                        </button>
+                      )}
                     </div>
                   )}
                   {canReview && (

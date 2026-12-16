@@ -81,6 +81,9 @@ export const api = {
       body: { status: "COMPLETED" },
       token,
     }),
+  updateRentalStatus: (id, status, token) =>
+    request(`/rentals/${id}`, { method: "PATCH", body: { status }, token }),
+  getAvailability: (itemId) => request(`/items/${itemId}/availability`),
   createReview: (rentalId, data, token) =>
     request(`/rentals/${rentalId}/reviews`, { method: "POST", body: data, token }),
   listItemReviews: (itemId, query) =>
@@ -129,7 +132,7 @@ const ERROR_MESSAGES = {
   RENTAL_NOT_FOUND: "Không tìm thấy giao dịch thuê",
   RENTAL_NOT_COMPLETED: "Chỉ đánh giá được khi giao dịch thuê đã hoàn tất",
   REVIEW_ALREADY_EXISTS: "Bạn đã gửi đánh giá này rồi",
-  INVALID_STATUS_TRANSITION: "Không thể hoàn tất giao dịch ở trạng thái hiện tại",
+  INVALID_STATUS_TRANSITION: "Giao dịch không còn ở trạng thái cho phép thao tác này",
   INVALID_DECISION: "Quyết định không hợp lệ",
   NO_IMAGES: "Chưa chọn ảnh nào",
   INVALID_IMAGE: "Chỉ nhận ảnh JPG, PNG hoặc WebP",
