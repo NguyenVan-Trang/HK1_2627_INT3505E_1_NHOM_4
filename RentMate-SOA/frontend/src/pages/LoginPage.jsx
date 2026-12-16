@@ -2,11 +2,15 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
 import { errorText } from "../api.js";
+import { useTitle, useToast } from "../ui.jsx";
+import AuthShell from "./AuthShell.jsx";
 
 export default function LoginPage() {
+  useTitle("Đăng nhập");
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const toast = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -18,6 +22,7 @@ export default function LoginPage() {
     setBusy(true);
     try {
       await login(email, password);
+      toast("Đăng nhập thành công");
       navigate(location.state?.from || "/", { replace: true });
     } catch (err) {
       setError(errorText(err));
@@ -27,37 +32,25 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="auth-card">
-      <h1>Đăng nhập</h1>
-      <p className="muted">Đăng nhập để gửi yêu cầu thuê và đăng đồ của bạn.</p>
+    <AuthShell
+      title="Đăng nhập"
+      lead="Chào mừng quay lại. Đăng nhập để gửi yêu cầu thuê và quản lý đồ của bạn."
+      footer={<>Chưa có tài khoản? <Link to="/register">Tạo tài khoản</Link></>}
+    >
       <form onSubmit={submit} className="form">
         <label>
           Email
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoFocus
-          />
+          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
         </label>
         <label>
           Mật khẩu
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
+          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </label>
         {error && <div className="alert alert-error">{error}</div>}
-        <button className="btn btn-primary" disabled={busy}>
+        <button className="btn btn-primary btn-block" disabled={busy}>
           {busy ? "Đang đăng nhập..." : "Đăng nhập"}
         </button>
       </form>
-      <p className="muted">
-        Chưa có tài khoản? <Link to="/register">Đăng ký</Link>
-      </p>
-    </div>
+    </AuthShell>
   );
 }

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, CATEGORIES, errorText } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { ImagePicker } from "../components/ItemImages.jsx";
+import { Icon, categoryLabel, useTitle } from "../ui.jsx";
 
 const EMPTY = {
   name: "",
@@ -14,6 +15,7 @@ const EMPTY = {
 };
 
 export default function ItemFormPage() {
+  useTitle("Đăng đồ");
   const { itemId } = useParams();
   const editing = Boolean(itemId);
   const { token, user } = useAuth();
@@ -121,14 +123,21 @@ export default function ItemFormPage() {
     }
   }
 
-  if (loading) return <p className="muted">Đang tải...</p>;
+  if (loading)
+    return (
+      <div className="container narrow">
+        <div className="skeleton sk-side" />
+      </div>
+    );
 
   return (
-    <div className="auth-card wide">
-      <Link to={editing ? `/items/${itemId}` : "/"} className="back">
-        ← Quay lại
+    <div className="container narrow">
+      <Link to={editing ? `/items/${itemId}` : "/my-items"} className="back">
+        <Icon name="back" size={16} /> Quay lại
       </Link>
+      <div className="form-card">
       <h1>{editing ? "Chỉnh sửa món đồ" : "Đăng đồ cho thuê"}</h1>
+      <p className="muted">Ảnh thật và mô tả rõ tình trạng giúp người thuê yên tâm hơn.</p>
       <form className="form" onSubmit={submit}>
         <label>
           Tên món đồ
@@ -143,7 +152,7 @@ export default function ItemFormPage() {
           <select value={form.category} onChange={update("category")}>
             {CATEGORIES.map((name) => (
               <option key={name} value={name}>
-                {name}
+                {categoryLabel(name)}
               </option>
             ))}
           </select>
@@ -197,6 +206,7 @@ export default function ItemFormPage() {
               : "Đăng đồ"}
         </button>
       </form>
+      </div>
     </div>
   );
 }
